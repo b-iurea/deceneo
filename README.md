@@ -29,6 +29,23 @@ sudo deceneo-setup add-node node-a --address 192.0.2.21 --model small
 curl -fsSL https://github.com/b-iurea/deceneo/releases/latest/download/install.sh | sudo bash -s -- node --bundle deceneo-node-a.bundle
 ```
 
+**4. In your programs.** Any chat, editor or agent that takes an "OpenAI-compatible" address:
+
+| Setting | Value |
+|---|---|
+| Base URL | `https://192.0.2.10/v1`, with the address of your gateway |
+| API key | the one of the first step, or [one for each program](docs/clients.md#1-a-key) |
+| Model | the name you gave after `--model` |
+
+**The program also needs the certificate of the gateway**, `/etc/deceneo/ca.crt`, or it refuses to connect. With a program in Node.js:
+
+```bash
+scp USER@192.0.2.10:/etc/deceneo/ca.crt ~/deceneo-ca.crt
+NODE_EXTRA_CA_CERTS=~/deceneo-ca.crt my-agent
+```
+
+[docs/clients.md](docs/clients.md) has the other languages, the timeouts to set, a whole example with DeepSeek Harness, and what to look at if it does not work.
+
 **From when its agent runs, a node switches itself off when nobody uses it.** The installer starts it only after a `yes` to that question: say it when you have seen the node wake up.
 
 To update, give the same command again: settings, keys and database stay, and if the new version does not work the old one comes back by itself. To go back later, `sudo deceneo-setup rollback`; to remove it, `sudo deceneo-setup uninstall`.
@@ -94,6 +111,7 @@ Limits to know about:
 | Document | What it is for |
 |---|---|
 | [docs/install.md](docs/install.md) | **Start here.** The installer: gateway, nodes, updates, rollback, removal |
+| [docs/clients.md](docs/clients.md) | Connecting a program: key, certificate, timeouts, with an example |
 | [docs/manual-tests/m1.md](docs/manual-tests/m1.md) | The same installation by hand, command by command, with the tests on the real machines |
 | [docs/dashboard.md](docs/dashboard.md) | The page to watch the gateway: install it, open it from the PC or from the whole home, remove it |
 | [docs/security.md](docs/security.md) | Who may do what; each key: where it lives, how it is renewed, how it is withdrawn |

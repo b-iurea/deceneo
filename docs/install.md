@@ -23,7 +23,7 @@ At the end it shows:
 
 - the address for the clients, `https://192.0.2.10/v1`;
 - the **key of the first client**. It is shown once and is not kept: if it is lost, [make another one](#another-client);
-- where the certificate `ca.crt` is. Every client needs a copy, to know that it is talking to your gateway;
+- where the certificate `ca.crt` is. Every client needs a copy, to know that it is talking to your gateway: [how to give it to a program](clients.md#2-the-certificate);
 - the address of the dashboard, and the fingerprint of its certificate, to compare with the one the browser shows.
 
 A client asks like this:
@@ -205,6 +205,8 @@ id = "alice-laptop"
 class = "interactive"
 key_sha256 = "THE-HASH"
 ```
+
+The certificate, the timeouts and an example with an agent are in [clients.md](clients.md).
 
 ### Taking a node away
 
