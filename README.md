@@ -1,4 +1,4 @@
-<p align="center"><img src="deceneo-logo.webp" alt="Deceneo logo" width="220"></p>
+<p align="center"><img src="deceneo-logo.webp" alt="Deceneo logo" width="560"></p>
 
 # Deceneo
 
@@ -98,7 +98,7 @@ What it **does not** do yet:
 - control from the dashboard, with buttons and client management: use `deceneo-ctl`, from the command line;
 - install the engines and models on a node, and copy them from one to another;
 - scheduled jobs, quotas, costs, alarms;
-- models split across two nodes. Several nodes, each with its own models, are handled, but so far this is tested with simulated nodes, not on two real machines;
+- models split across two nodes. Several nodes, each with its own models, are handled: tried on two real machines, where two models answered at the same time, one on each, and a call that found the first node busy woke the second;
 - automatic updates and backups.
 
 Limits to know about:

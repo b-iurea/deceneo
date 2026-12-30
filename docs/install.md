@@ -110,6 +110,15 @@ If it does not wake up:
 - in the BIOS, Wake-on-LAN has to be on, and the deep power saving (often called ErP) off;
 - on the node, `sudo ethtool enp1s0` has to say `Wake-on: g`. `sudo ethtool -s enp1s0 wol g` switches it on until the next start. To keep it, with NetworkManager: `nmcli connection modify NAME 802-3-ethernet.wake-on-lan magic`; with netplan, `wakeonlan: true` under the card.
 
+If it wakes up the first time, and not after the next switch-off, look at the **other** network cards of the node. Seen on a machine with an Intel card, the one that wakes it, and an Aquantia AQC113 of 10 Gb: after a switch-off the second one did not come back (`lspci` no longer showed it), and from then on the node did not wake through the first one either, although `ethtool` said `Wake-on: g`. Another machine with the same two cards never did it. The remedy, if you can do without that card:
+
+```bash
+printf 'blacklist atlantic\ninstall atlantic /bin/false\n' | sudo tee /etc/modprobe.d/no-10gb.conf
+sudo update-initramfs -u
+```
+
+Then switch the node off, take the power cable out for 30 seconds, once, and switch it on: a card in that state comes back only without power. So try **two switch-offs in a row**, with some minutes in between, before you start the agent.
+
 When it does, on the node:
 
 ```bash

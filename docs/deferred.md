@@ -16,7 +16,7 @@ Defects and known limits, found in the reviews and left on purpose. None of them
 - Its certificate carries the VM's address, as the gateway's does, and is signed by the same CA: whoever steals `dashboard.key` can also impersonate the gateway. Remedy: another CA for the dashboard alone, or a name that is only its own.
 - The token it uses can also change the configuration: it would be enough for it to be able to only read, and the gateway does not have such a token.
 - A device that takes many addresses in the home can prevent new access. With wrong passwords: about 20 minutes in a `/24` network, and with no end from about 900 addresses. Remedy: whoever connects from an address from which they have already got in since the start skips the shared limit, but not its own limit. With connections: about a hundred addresses are needed, fewer if the browser keeps more than one open before getting in, and enough connections per second to fill the 128 slots before the browser has finished presenting itself. Whoever is already inside stays there, until their connection is made again.
-- The last 10 switch-ons are shared among all the nodes: with two nodes, one that goes and comes back hides the other's, which shows "Last switch-on: not available". It must be closed before a second node is used.
+- The last 10 switch-ons are shared among all the nodes: with two nodes, one that goes and comes back hides the other's, which shows "Last switch-on: not available". Only that text on the dashboard is missing: calls and switch-ons are not touched.
 - With the gateway's database locked, the reads that the dashboard gives up stay queued and are done later (`read` in `store/handle.rs`): a page left open overnight accumulates tens of thousands of small ones, to be worked off when it resumes.
 
 **Configuration and keys**
@@ -39,7 +39,7 @@ Defects and known limits, found in the reviews and left on purpose. None of them
 
 ## With more than one node
 
-The rules for choosing between nodes are tested with simulated nodes, with the real gateway and the real agent: not yet on two real machines.
+The rules for choosing between nodes are tested with simulated nodes, with the real gateway and the real agent. On two real machines (30 December 2026) two things were tried: two models asked for at the same moment, one on each node; and a call for another model while the first node was busy, which woke the second node after 20 s and was answered there. Interrupting a call for a more urgent one has not been tried yet on two real machines.
 
 - A node that is cut off while it is on (no power, no network) is waited for, in case its agent is only starting again: 20 s for an interactive call, 60 s for an agent, then the other node is switched on.
 - A model split across two nodes is not handled.
