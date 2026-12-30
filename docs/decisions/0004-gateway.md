@@ -86,7 +86,7 @@ The choices of Task 7 of milestone 1 that [the architecture](../architecture.md)
 
 - Calls interrupted by the shutdown have the outcome `gateway_restarted`, the same that they would receive on restart after a fault.
 - The ports open **before** the database: a second gateway started by mistake stops there, instead of declaring finished the calls of the first.
-- **After a restart** a node whose session was open counts for 15 s (`reconnect_grace_ms`) as one about to come back: the calls wait for it. Without this rule the first call would wake a node, perhaps the other one, while the one that is on was reconnecting.
+- **After a restart** a node whose session was open counts for 35 s (`reconnect_grace_ms`, longer than the 30 s an agent may wait between two attempts) as one about to come back: the calls wait for it. Without this rule the first call would wake a node, perhaps the other one, while the one that is on was reconnecting.
 - If one part of the gateway dies on its own, the program shuts down in order and exits with an error: restarting it is systemd's job.
 
 ## `deceneo-ctl`

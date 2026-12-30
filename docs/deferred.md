@@ -37,13 +37,12 @@ Defects and known limits, found in the reviews and left on purpose. None of them
 **Tests**
 - The real llama-swap is not part of the permanent checks: it must be tested by hand before it is updated.
 
-## Before using a second node
+## With more than one node
 
-- A second interactive call waits one round more if a slot is already being freed on another node.
-- Two interactive calls may wait for the same node, with a wasted start.
-- The reserve switch-on looks at how long the call has been waiting, not at how long the wake-up takes.
-- A reserved slot may expire if the batch call that remains sends text between two interruptions.
-- `reconnect_grace` (15 s) is shorter than the agent's longest wait (30 s): with one node it costs a useless wake-up packet, with two it may switch on the wrong one.
+The rules for choosing between nodes are tested with simulated nodes, with the real gateway and the real agent: not yet on two real machines.
+
+- A node that is cut off while it is on (no power, no network) is waited for, in case its agent is only starting again: 20 s for an interactive call, 60 s for an agent, then the other node is switched on.
+- A model split across two nodes is not handled.
 
 ## Known limits, accepted
 

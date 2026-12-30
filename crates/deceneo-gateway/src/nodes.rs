@@ -92,6 +92,7 @@
 //! see [`crate::agent_link::LinkEvent`].
 
 use std::collections::BTreeMap;
+use std::time::Duration;
 
 use deceneo_proto::{Hello, InferenceState, LoadedModel, ModelId, NodeSpec, Policy, UnixMs};
 use serde::{Serialize, Serializer};
@@ -325,6 +326,7 @@ impl NodeRuntime {
             never_ready: self.never_ready,
             calls_may_wake: self.calls_may_wake(),
             held_off_until: self.held_off_until(),
+            coming_for: Duration::ZERO,
             ready: self.ready,
             maintenance: self.spec.maintenance,
             loaded: self.loaded(),
@@ -334,6 +336,11 @@ impl NodeRuntime {
 
     pub fn phase(&self) -> NodePhase {
         self.phase
+    }
+
+    /// llama-swap answers.
+    pub fn is_ready(&self) -> bool {
+        self.ready
     }
 
     /// The machine is off, whether its last boot was good for something or not.

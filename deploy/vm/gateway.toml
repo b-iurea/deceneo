@@ -78,6 +78,7 @@ targets = ["192.0.2.255:9"]
 # status_interval_ms = 10000
 # refusal_timeout_ms = 10000
 # tick_ms = 1000
-# reconnect_grace_ms = 15000
+# Longer than backoff_max_ms of the agents.
+# reconnect_grace_ms = 35000
 # failure_pause_ms = 2000
 # database_timeout_ms = 10000

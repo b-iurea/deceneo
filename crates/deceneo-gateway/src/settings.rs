@@ -181,7 +181,8 @@ pub struct Timings {
     pub tick_ms: u64,
     /// How long a node whose connection the gateway has closed, or that was on
     /// when the gateway was started again, counts as about to be back. The
-    /// calls wait for it that long before any node is woken.
+    /// calls wait for it that long before any node is woken. It must be longer
+    /// than `backoff_max_ms` of the agents.
     pub reconnect_grace_ms: u64,
     /// How long a node gets no calls after a connection to it has failed.
     pub failure_pause_ms: u64,
@@ -210,7 +211,7 @@ impl Default for Timings {
             status_interval_ms: 10_000,
             refusal_timeout_ms: 10_000,
             tick_ms: 1_000,
-            reconnect_grace_ms: 15_000,
+            reconnect_grace_ms: 35_000,
             failure_pause_ms: 2_000,
             database_timeout_ms: 10_000,
         }

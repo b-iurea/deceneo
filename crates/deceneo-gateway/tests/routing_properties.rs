@@ -51,6 +51,8 @@ fn secs(seconds: u64) -> Duration {
 #[derive(Debug, Clone)]
 struct NodeGene {
     phase: u8,
+    /// How long it has been on its way, or up without being ready.
+    coming_s: u64,
     ready: bool,
     maintenance: bool,
     calls_may_wake: bool,
@@ -60,8 +62,9 @@ struct NodeGene {
     /// The node still reports another model than the one its calls use.
     stale: bool,
     busy_with: u8,
-    /// (class, may be preempted, is being preempted) of the calls it may run.
-    running: Vec<(u8, bool, bool)>,
+    /// (class, may be preempted, is being preempted, for which of the calls that
+    /// wait) of the calls it may run.
+    running: Vec<(u8, bool, bool, u8)>,
 }
 
 #[derive(Debug, Clone)]
@@ -83,9 +86,12 @@ struct WorldGene {
     tight_policy: bool,
 }
 
+/// A call that is not in the queue any more.
+const GONE: u64 = 1_000_000;
+
 fn node_gene() -> impl Strategy<Value = NodeGene> {
     (
-        0u8..10,
+        (0u8..10, 0u64..180),
         prop_oneof![4 => Just(true), 1 => Just(false)],
         prop_oneof![9 => Just((false, true)), 1 => Just((true, true)), 3 => Just((false, false))],
         vec(prop_oneof![3 => Just(true), 1 => Just(false)], MODELS),
@@ -96,14 +102,15 @@ fn node_gene() -> impl Strategy<Value = NodeGene> {
             (
                 prop_oneof![4 => Just(2u8), 1 => 0u8..4],
                 prop_oneof![4 => Just(true), 1 => Just(false)],
-                prop_oneof![8 => Just(false), 1 => Just(true)],
+                prop_oneof![4 => Just(false), 1 => Just(true)],
+                0u8..6,
             ),
             0..=3,
         ),
     )
         .prop_map(
             |(
-                phase,
+                (phase, coming_s),
                 ready,
                 (maintenance, calls_may_wake),
                 lists,
@@ -113,6 +120,7 @@ fn node_gene() -> impl Strategy<Value = NodeGene> {
                 running,
             )| NodeGene {
                 phase,
+                coming_s,
                 ready,
                 maintenance,
                 calls_may_wake,
@@ -171,20 +179,27 @@ fn random_world_gene() -> impl Strategy<Value = WorldGene> {
 /// interactive calls want other models, and lower classes want the model it
 /// holds: the hard case of preemption, which random worlds rarely make.
 fn crowded_world_gene() -> impl Strategy<Value = WorldGene> {
-    let node =
-        (any::<bool>(), 0u8..MODELS as u8, 1usize..=3).prop_map(|(stale, busy_with, running)| {
+    // Not all the nodes can take all the models, or any of them would do.
+    let lists = vec(prop_oneof![4 => Just(true), 1 => Just(false)], MODELS);
+    let batch = (prop_oneof![3 => Just(false), 1 => Just(true)], 0u8..8)
+        .prop_map(|(preempting, other)| (2, true, preempting, other));
+    let node = (any::<bool>(), 0u8..MODELS as u8, lists, vec(batch, 1..=3)).prop_map(
+        |(stale, busy_with, mut lists, running)| {
+            lists[busy_with as usize] = true;
             NodeGene {
                 phase: 2,
+                coming_s: 0,
                 ready: true,
                 maintenance: false,
                 calls_may_wake: true,
-                lists: vec![true; MODELS],
+                lists,
                 loaded: busy_with,
                 stale,
                 busy_with,
-                running: vec![(2, true, false); running],
+                running,
             }
-        });
+        },
+    );
     let waiting =
         (0u8..MODELS as u8, 0u8..4, 0u64..30).prop_map(|(model, class, waited_s)| WaitingGene {
             model,
@@ -193,7 +208,7 @@ fn crowded_world_gene() -> impl Strategy<Value = WorldGene> {
             session: None,
         });
     (
-        vec(node, 1..=2),
+        vec(node, 1..=3),
         vec((1u32..=3, Just(None)), MODELS),
         vec(waiting, 1..=8),
         any::<bool>(),
@@ -268,9 +283,19 @@ fn build(gene: &WorldGene) -> (World, BTreeMap<ModelId, ModelSpec>, Policy) {
                 .find(|&m| listed(m));
             if let Some(model) = busy {
                 let slots = gene.models[model].0 as usize;
-                for &(class, preemptible, preempting) in node.running.iter().take(slots) {
+                for &(class, preemptible, preempting, other) in node.running.iter().take(slots) {
                     let class = CLASSES[class as usize];
                     let batch = class == TrafficClass::Batch;
+                    // Only for an interactive call; one that is not there, or is
+                    // of another class, stands for one that has gone.
+                    let other = gene.waiting.get(other as usize).map_or(GONE, |w| {
+                        let interactive = CLASSES[w.class as usize] == TrafficClass::Interactive;
+                        if interactive {
+                            1000 + u64::from(other)
+                        } else {
+                            GONE
+                        }
+                    });
                     active.push(Active {
                         call: CallId(next_call),
                         node: node_id(index),
@@ -278,6 +303,7 @@ fn build(gene: &WorldGene) -> (World, BTreeMap<ModelId, ModelSpec>, Policy) {
                         class,
                         preemptible: batch && preemptible,
                         preempting: batch && preempting,
+                        preempted_for: (batch && preempting).then_some(CallId(other)),
                     });
                     next_call += 1;
                 }
@@ -293,6 +319,11 @@ fn build(gene: &WorldGene) -> (World, BTreeMap<ModelId, ModelSpec>, Policy) {
             never_ready: 0,
             calls_may_wake: node.calls_may_wake,
             held_off_until: None,
+            coming_for: match phase {
+                NodePhase::Waking | NodePhase::Unreachable => secs(node.coming_s),
+                NodePhase::Online if !node.ready => secs(node.coming_s),
+                _ => Duration::ZERO,
+            },
             ready: node.ready,
             maintenance: node.maintenance,
             loaded,
@@ -350,19 +381,21 @@ fn apply(world: &World, decisions: &[Decision]) -> World {
                     class: waiting.class,
                     preemptible: waiting.class == TrafficClass::Batch,
                     preempting: false,
+                    preempted_for: None,
                 });
             }
             PlanAction::Wake { node, .. } => {
                 let view = next.nodes.iter_mut().find(|n| &n.id == node).unwrap();
                 view.phase = NodePhase::Waking;
+                view.coming_for = Duration::ZERO;
                 view.ready = false;
             }
-            PlanAction::Preempt { call, .. } => {
-                next.active
-                    .iter_mut()
-                    .find(|a| a.call == *call)
-                    .unwrap()
-                    .preempting = true;
+            PlanAction::Preempt {
+                call, place_for, ..
+            } => {
+                let active = next.active.iter_mut().find(|a| a.call == *call).unwrap();
+                active.preempting = true;
+                active.preempted_for = Some(*place_for);
             }
             PlanAction::Expire { call } | PlanAction::Unservable { call } => {
                 take(&mut next, *call);
@@ -390,6 +423,18 @@ fn is_down(node: &NodeView) -> bool {
         node.phase,
         NodePhase::Off | NodePhase::ShuttingDown | NodePhase::Error { retry: true }
     )
+}
+
+/// Up without being ready, or out of reach, for less than a call waits before a
+/// second node is woken.
+fn soon_ready(node: &NodeView, limits: &ClassPolicy) -> bool {
+    let up = match node.phase {
+        NodePhase::Online => !node.ready,
+        NodePhase::Unreachable => true,
+        _ => false,
+    };
+    let after = limits.wake_extra_after_s.map(secs);
+    up && after.is_none_or(|after| node.coming_for < after)
 }
 
 fn usable(node: &NodeView) -> bool {
@@ -453,7 +498,7 @@ fn check_plan(
 
     let mut decided = BTreeSet::new();
     let mut woken = BTreeSet::new();
-    let mut preempts = 0;
+    let mut preempted = BTreeSet::new();
     for decision in decisions {
         prop_assert!(
             !decision.reason.is_empty()
@@ -489,7 +534,11 @@ fn check_plan(
                 prop_assert!(is_down(n), "wake of a node in {:?}", n.phase);
                 prop_assert!(woken.insert(id.clone()), "{:?} woken twice", id);
             }
-            PlanAction::Preempt { call, node: id } => {
+            PlanAction::Preempt {
+                call,
+                node: id,
+                place_for,
+            } => {
                 let a = world
                     .active
                     .iter()
@@ -499,13 +548,10 @@ fn check_plan(
                 prop_assert_eq!(&a.node, id);
                 prop_assert!(a.class == TrafficClass::Batch && a.preemptible && !a.preempting);
                 prop_assert!(!n.maintenance && usable(n), "preempt on {:?}", n.id);
-                prop_assert!(
-                    !world.active.iter().any(|b| b.node == *id && b.preempting),
-                    "second preempt on {:?}",
-                    id
-                );
-                preempts += 1;
-                prop_assert!(preempts == 1, "more than one preempt");
+                prop_assert!(preempted.insert(*call), "{:?} preempted twice", call);
+                let w = waiting(*place_for).expect("preempt for a call that is not waiting");
+                prop_assert!(w.class == TrafficClass::Interactive);
+                prop_assert!(n.models.contains(&w.model), "preempt on a useless node");
             }
             PlanAction::Expire { call } => {
                 let w = waiting(*call).expect("expire of a call that is not waiting");
@@ -581,6 +627,8 @@ fn check_plan(
             .count();
         let reached = |after_s: u64| w.waited >= secs(after_s);
         let reason = decision.reason;
+        // Nobody has another node woken because of one that has just come up.
+        prop_assert!(!nodes.iter().any(|n| soon_ready(n, limits)), "{reason}");
         match reason {
             "no_node_online" => prop_assert!(!online && waking == 0 && !woken_before, "{reason}"),
             "waited_long" => prop_assert!(
@@ -601,9 +649,9 @@ fn check_plan(
                 waking == 1
                     && !online
                     && !woken_before
-                    && limits
-                        .wake_extra_after_s
-                        .is_some_and(|after_s| reached(after_s.max(policy.wake_timeout_s / 2))),
+                    && nodes.iter().all(|n| n.phase != NodePhase::Waking
+                        || n.coming_for >= secs(policy.wake_timeout_s / 2))
+                    && limits.wake_extra_after_s.is_some_and(reached),
                 "{reason}"
             ),
             other => prop_assert!(false, "unknown reason {other} for a wake-up"),
@@ -613,7 +661,10 @@ fn check_plan(
     // a node it may not wake is no reason to leave another one off.
     for w in &after.waiting {
         let nodes = candidates(&after, &w.model);
-        let coming = |n: &&NodeView| matches!(n.phase, NodePhase::Online | NodePhase::Waking);
+        let limits = class_policy(policy, w.class);
+        let coming = |n: &&NodeView| {
+            matches!(n.phase, NodePhase::Online | NodePhase::Waking) || soon_ready(n, limits)
+        };
         if w.class != TrafficClass::System && !nodes.iter().any(coming) {
             let left = nodes.iter().find(|n| is_down(n) && n.calls_may_wake);
             prop_assert!(left.is_none(), "{:?} wakes nothing: {:?}", w.call, left);
@@ -643,21 +694,7 @@ fn check_plan(
         }
     }
 
-    // A preemption is for an interactive call that is left waiting, has the
-    // node among its candidates and has no interruption under way on any.
-    for decision in decisions {
-        if let PlanAction::Preempt { node: id, .. } = &decision.action {
-            let justified = after.waiting.iter().any(|w| {
-                let nodes = candidates(world, &w.model);
-                w.class == TrafficClass::Interactive
-                    && nodes.iter().any(|n| n.id == *id)
-                    && !nodes.iter().any(|n| {
-                        usable(n) && world.active.iter().any(|a| a.node == n.id && a.preempting)
-                    })
-            });
-            prop_assert!(justified, "preempt on {:?} is for nobody", id);
-        }
-    }
+    check_preemptions(world, &after, models, decisions)?;
 
     // A call that has waited `swap_after_s` is not overtaken: no call that
     // ranks like it or lower, and arrived after it, is sent to a node it could
@@ -695,6 +732,61 @@ fn check_plan(
     Ok(())
 }
 
+/// The preemptions of a plan give a place each to calls that are left waiting,
+/// and nothing is interrupted that does not.
+fn check_preemptions(
+    world: &World,
+    after: &World,
+    models: &BTreeMap<ModelId, ModelSpec>,
+    decisions: &[Decision],
+) -> Result<(), TestCaseError> {
+    // Node -> the calls it is interrupted for, and how many times.
+    let mut on: BTreeMap<&NodeId, BTreeMap<CallId, usize>> = BTreeMap::new();
+    for decision in decisions {
+        if let PlanAction::Preempt {
+            node, place_for, ..
+        } = &decision.action
+        {
+            *on.entry(node).or_default().entry(*place_for).or_default() += 1;
+        }
+    }
+    let mut served = BTreeSet::new();
+    for (id, calls) in &on {
+        let node = after.nodes.iter().find(|n| n.id == **id).unwrap();
+        let running: Vec<_> = after.active.iter().filter(|a| a.node == **id).collect();
+        let leaving = running.iter().filter(|a| a.preempting).count();
+        let mut wanted = BTreeSet::new();
+        for call in calls.keys() {
+            let w = after.waiting.iter().find(|w| w.call == *call);
+            prop_assert!(w.is_some(), "a preemption for {:?}, which starts", call);
+            wanted.insert(&w.unwrap().model);
+            prop_assert!(served.insert(*call), "{:?} has two nodes interrupted", call);
+        }
+        prop_assert_eq!(wanted.len(), 1, "{:?} is interrupted for {:?}", id, wanted);
+        let model = *wanted.first().unwrap();
+        if held(world, node) == Some(model) {
+            // A place for each interactive call that waits for it, at most.
+            let waiting = after
+                .waiting
+                .iter()
+                .filter(|w| w.class == TrafficClass::Interactive && w.model == *model)
+                .count();
+            prop_assert!(leaving <= waiting.max(1) + already_leaving(world, id));
+        } else {
+            // All at once, or the node would not change model.
+            prop_assert_eq!(leaving, running.len(), "{:?} is not emptied", id);
+            prop_assert_eq!(calls.len(), 1, "{:?} is emptied more than once", id);
+            prop_assert!(models[model].slots > 0);
+        }
+    }
+    Ok(())
+}
+
+fn already_leaving(world: &World, node: &NodeId) -> usize {
+    let on_it = world.active.iter().filter(|a| a.node == *node);
+    on_it.filter(|a| a.preempting).count()
+}
+
 // --------------------------------------------------------- properties
 
 proptest! {
@@ -720,60 +812,17 @@ proptest! {
     }
 
     /// The scheduler plans again after every event and every second. Once the
-    /// decisions are carried out, nothing may be proposed twice: no call is
-    /// dispatched, expired or refused again, no node is woken again, and no
-    /// interruption is added where one is under way.
+    /// decisions are carried out there is nothing more to do: no call is
+    /// dispatched, expired or refused again, no node is woken and no call is
+    /// interrupted.
     #[test]
-    fn planning_again_repeats_nothing(gene in world_gene()) {
+    fn planning_again_does_nothing(gene in world_gene()) {
         let (world, models, policy) = build(&gene);
         let first = plan(&world, &models, &policy);
         let applied = apply(&world, &first);
         check_world(&applied, &models)?;
-
-        let dispatched: BTreeSet<CallId> = first
-            .iter()
-            .filter_map(|d| match d.action {
-                PlanAction::Dispatch { call, .. } => Some(call),
-                _ => None,
-            })
-            .collect();
-
         let second = plan(&applied, &models, &policy);
-        check_plan(&applied, &models, &policy, &second)?;
-        for decision in &second {
-            match &decision.action {
-                PlanAction::Preempt { call, node } => {
-                    prop_assert!(
-                        !applied.active.iter().any(|a| a.node == *node && a.preempting),
-                        "second preempt of {:?} on {:?}", call, node
-                    );
-                    // The call that was just sent to a node is not the one
-                    // sent away from it a second later.
-                    prop_assert!(
-                        !dispatched.contains(call),
-                        "{:?} dispatched, then preempted", call
-                    );
-                }
-                // The one node on its way may be late for a call that has
-                // waited long enough: a backup, and only one. With two
-                // candidates already on their way there is nothing more to
-                // do but wait.
-                PlanAction::Wake { call, .. } if decision.reason == "node_late" => {
-                    let model = &applied
-                        .waiting
-                        .iter()
-                        .find(|w| w.call == *call)
-                        .unwrap()
-                        .model;
-                    let waking = candidates(&applied, model)
-                        .iter()
-                        .filter(|n| n.phase == NodePhase::Waking)
-                        .count();
-                    prop_assert_eq!(waking, 1, "{:?} is late with {} nodes on the way", call, waking);
-                }
-                action => prop_assert!(false, "planned again: {:?} ({})", action, decision.reason),
-            }
-        }
+        prop_assert!(second.is_empty(), "{:?}, then {:?}", first, second);
     }
 }
 
@@ -969,8 +1018,9 @@ struct Running {
     job: Job,
     node: usize,
     left: u64,
-    /// The scheduler asked for it to stop: it leaves at the end of the second.
-    leaving: bool,
+    /// The scheduler asked for it to stop, for this call: it leaves at the end
+    /// of the second.
+    leaving: Option<CallId>,
 }
 
 struct SimNode {
@@ -1090,6 +1140,10 @@ fn simulate(load: &Workload, policy: &Policy) -> Result<Outcome, TestCaseError> 
                     never_ready: 0,
                     calls_may_wake: true,
                     held_off_until: None,
+                    coming_for: match node.phase {
+                        NodePhase::Waking => secs(WAKE_TICKS - node.wake_left),
+                        _ => Duration::ZERO,
+                    },
                     ready: node.ready,
                     maintenance: false,
                     loaded: node.loaded.clone(),
@@ -1118,7 +1172,8 @@ fn simulate(load: &Workload, policy: &Policy) -> Result<Outcome, TestCaseError> 
                     class: run.job.class,
                     preemptible: run.job.class == TrafficClass::Batch
                         && run.job.preemptions < policy.max_preemptions,
-                    preempting: run.leaving,
+                    preempting: run.leaving.is_some(),
+                    preempted_for: run.leaving,
                 })
                 .collect(),
         };
@@ -1139,7 +1194,7 @@ fn simulate(load: &Workload, policy: &Policy) -> Result<Outcome, TestCaseError> 
                         left: job.duration,
                         job,
                         node,
-                        leaving: false,
+                        leaving: None,
                     });
                 }
                 PlanAction::Wake { node, .. } => {
@@ -1148,12 +1203,11 @@ fn simulate(load: &Workload, policy: &Policy) -> Result<Outcome, TestCaseError> 
                     node.ready = false;
                     node.wake_left = WAKE_TICKS;
                 }
-                PlanAction::Preempt { call, .. } => {
-                    running
-                        .iter_mut()
-                        .find(|r| r.job.call == *call)
-                        .unwrap()
-                        .leaving = true;
+                PlanAction::Preempt {
+                    call, place_for, ..
+                } => {
+                    let run = running.iter_mut().find(|r| r.job.call == *call).unwrap();
+                    run.leaving = Some(*place_for);
                     outcome.preemptions += 1;
                 }
                 PlanAction::Expire { call } | PlanAction::Unservable { call } => {
@@ -1168,7 +1222,7 @@ fn simulate(load: &Workload, policy: &Policy) -> Result<Outcome, TestCaseError> 
         }
         let (gone, kept): (Vec<_>, Vec<_>) = running
             .into_iter()
-            .partition(|run| run.left == 0 || run.leaving);
+            .partition(|run| run.left == 0 || run.leaving.is_some());
         running = kept;
         for run in gone {
             if run.left > 0 {
@@ -1233,9 +1287,9 @@ proptest! {
 }
 
 /// Two batch calls fill the node with `m0` for a long time; an interactive
-/// call arrives for `m1`. The node is emptied, one call per second, and the
-/// interactive call has it a few seconds later: the calls sent away do not
-/// come back in between, and each is sent away once.
+/// call arrives for `m1`. The node is emptied at once and the interactive call
+/// has it a second later: the calls sent away do not come back in between, and
+/// each is sent away once.
 #[test]
 fn a_node_is_emptied_for_an_interactive_call_without_taking_the_batch_back() {
     let batch = |at| Arrival {
@@ -1260,7 +1314,7 @@ fn a_node_is_emptied_for_an_interactive_call_without_taking_the_batch_back() {
     };
     let outcome = simulate(&load, &simulation_policy()).unwrap();
     let served = outcome.dispatched[&CallId(2)];
-    assert!(served <= 5 + 3, "interactive call served at {served} s");
+    assert!(served <= 5 + 1, "interactive call served at {served} s");
     assert_eq!(outcome.preemptions, 2);
     assert!(outcome.waiting.is_empty());
 }

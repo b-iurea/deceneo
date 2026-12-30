@@ -77,6 +77,13 @@ fn the_programs_accept_every_example() {
     );
     let port = |url: &str| url.rsplit(':').next().unwrap().to_owned();
     assert_eq!(port(&node.llama_swap_url), port(&agent.llama_swap_url));
+    // An agent that has been trying for a while is back before the gateway gives
+    // it up and wakes another node.
+    let (grace, longest) = (
+        machine.timings.reconnect_grace_ms,
+        agent.timings.backoff_max_ms,
+    );
+    assert!(grace >= longest + 5_000, "{grace} ms, {longest} ms");
 }
 
 /// A line like `# listen = "0.0.0.0:443"` tells a default: it must be the real

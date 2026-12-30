@@ -98,7 +98,7 @@ What it **does not** do yet:
 - control from the dashboard, with buttons and client management: use `deceneo-ctl`, from the command line;
 - install the engines and models on a node, and copy them from one to another;
 - scheduled jobs, quotas, costs, alarms;
-- two nodes together: the rules for choosing between several nodes are there, but they are tested only with fake nodes. Models split across two nodes are missing altogether;
+- models split across two nodes. Several nodes, each with its own models, are handled, but so far this is tested with simulated nodes, not on two real machines;
 - automatic updates and backups.
 
 Limits to know about:

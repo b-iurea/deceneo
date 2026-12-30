@@ -634,10 +634,16 @@ impl Actor {
                     node.wake_for_call(reason, now, &self.out);
                 }
             }
-            PlanAction::Preempt { call: id, node } => {
+            PlanAction::Preempt {
+                call: id,
+                node,
+                place_for,
+            } => {
+                let other = self.calls.get(&place_for);
+                let other = other.map(|call| call.record.id.clone());
                 if let Some(call) = self.calls.get_mut(&id) {
-                    tracing::info!(call = %call.record.id, node = %node, reason, "call preempted");
-                    call.preempt();
+                    tracing::info!(call = %call.record.id, node = %node, place_for = other, reason, "call preempted");
+                    call.preempt(place_for);
                 }
             }
             PlanAction::Expire { call } => {

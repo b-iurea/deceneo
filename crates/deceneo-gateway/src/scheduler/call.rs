@@ -18,8 +18,9 @@ enum Stage {
     Waiting { since: UnixMs },
     /// Sent to the node.
     Running { node: NodeId },
-    /// Preempted: still on the node until the proxy says that it has let go.
-    Preempting { node: NodeId },
+    /// Preempted, to give its place to another call: still on the node until the
+    /// proxy says that it has let go.
+    Preempting { node: NodeId, place_for: CallId },
     /// Its node is gone, with nothing delivered: neither waiting nor running
     /// until the proxy says that it has let go.
     Lost,
@@ -86,7 +87,7 @@ impl Call {
     /// not.
     pub(super) fn node(&self) -> Option<&NodeId> {
         match &self.stage {
-            Stage::Running { node } | Stage::Preempting { node } => Some(node),
+            Stage::Running { node } | Stage::Preempting { node, .. } => Some(node),
             Stage::Waiting { .. } | Stage::Lost => None,
         }
     }
@@ -123,7 +124,11 @@ impl Call {
 
     pub(super) fn as_active(&self, id: CallId, max_preemptions: u8) -> Option<Active> {
         let node = self.node()?.clone();
-        let preempting = matches!(self.stage, Stage::Preempting { .. });
+        let preempted_for = match self.stage {
+            Stage::Preempting { place_for, .. } => Some(place_for),
+            _ => None,
+        };
+        let preempting = preempted_for.is_some();
         Some(Active {
             call: id,
             node,
@@ -134,6 +139,7 @@ impl Call {
                 && !self.delivered
                 && self.record.preemptions < max_preemptions,
             preempting,
+            preempted_for,
         })
     }
 
@@ -168,12 +174,16 @@ impl Call {
         });
     }
 
-    /// Takes the call back from its node, unless its answer has begun.
-    pub(super) fn preempt(&mut self) {
+    /// Takes the call back from its node, for `place_for` to have its place,
+    /// unless its answer has begun.
+    pub(super) fn preempt(&mut self, place_for: CallId) {
         if let Stage::Running { node } = &self.stage
             && !self.delivered
         {
-            self.stage = Stage::Preempting { node: node.clone() };
+            self.stage = Stage::Preempting {
+                node: node.clone(),
+                place_for,
+            };
             self.take_back();
         }
     }

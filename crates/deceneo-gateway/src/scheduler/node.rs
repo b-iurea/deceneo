@@ -2,6 +2,7 @@
 //! with its effects carried out, the connection of its agent, its session.
 
 use std::collections::BTreeMap;
+use std::time::Duration;
 
 use deceneo_proto::{
     GatewayMessage, Hello, InferenceState, ModelId, NodeId, NodeSpec, Policy, UnixMs,
@@ -91,6 +92,9 @@ pub(super) struct Node {
     /// A call sent to it ended at this time without an answer: the connection
     /// failed, or the engine stopped.
     failed_at: Option<UnixMs>,
+    /// The node is `Waking`, `Unreachable`, or `Online` without being ready,
+    /// since then.
+    coming: Option<(NodePhase, UnixMs)>,
     operator_wake: Option<OperatorWake>,
     /// Why the node was woken, for the session that starts.
     wake_reason: Option<String>,
@@ -116,6 +120,7 @@ impl Node {
             disconnected_at: None,
             closed_link_at: None,
             failed_at: None,
+            coming: None,
             operator_wake: None,
             wake_reason: None,
             shutdown_reason: None,
@@ -147,6 +152,8 @@ impl Node {
         let within =
             |since: Option<UnixMs>, limit| since.is_some_and(|since| elapsed(since, now) < limit);
         let mut view = self.runtime.view();
+        let coming_since = self.coming.map(|(_, since)| since);
+        view.coming_for = coming_since.map_or(Duration::ZERO, |since| elapsed(since, now));
         let grace = options.reconnect_grace;
         let about_to_be_back = within(self.closed_link_at, grace) || within(self.adopted_at, grace);
         if !self.is_online() && about_to_be_back {
@@ -368,6 +375,7 @@ impl Node {
         ] {
             *since = since.map(|since| since.min(now));
         }
+        self.coming = self.coming.map(|(phase, since)| (phase, since.min(now)));
         if let Some(KeepAwake::Asked { until, .. }) = &mut self.keep_awake {
             *until = (*until).min(UnixMs(now.0 + MAX_KEEP_AWAKE_MS));
         }
@@ -449,6 +457,14 @@ impl Node {
                 }
             }
         }
+        let phase = self.runtime.phase();
+        let is_coming = match phase {
+            NodePhase::Waking | NodePhase::Unreachable => true,
+            NodePhase::Online => !self.runtime.is_ready(),
+            _ => false,
+        };
+        let since = self.coming.filter(|(before, _)| *before == phase);
+        self.coming = is_coming.then(|| since.unwrap_or((phase, now)));
         // Not only on a change of phase: a node that has restarted in no time
         // may never have been seen to leave `Online`.
         if self.is_online() {

@@ -34,10 +34,16 @@ fn wake(node: &str, call: u64) -> PlanAction {
     }
 }
 
+/// For interactive call 1, the only one that waits in most scenarios.
 fn preempt(call: u64, node: &str) -> PlanAction {
+    preempt_for(1, call, node)
+}
+
+fn preempt_for(place_for: u64, call: u64, node: &str) -> PlanAction {
     PlanAction::Preempt {
         call: CallId(call),
         node: node_id(node),
+        place_for: CallId(place_for),
     }
 }
 
@@ -60,6 +66,7 @@ fn node(id: &str, phase: NodePhase) -> Node {
         never_ready: 0,
         calls_may_wake: true,
         held_off_until: None,
+        coming_for: Duration::ZERO,
         ready: phase == NodePhase::Online,
         maintenance: false,
         loaded: None,
@@ -83,6 +90,11 @@ impl Node {
 
     fn loaded(mut self, model: &str) -> Self {
         self.0.loaded = Some(model_id(model));
+        self
+    }
+
+    fn coming_for(mut self, seconds: u64) -> Self {
+        self.0.coming_for = Duration::from_secs(seconds);
         self
     }
 
@@ -170,6 +182,7 @@ impl Scenario {
             class,
             preemptible: class == Batch,
             preempting: false,
+            preempted_for: None,
         });
         self
     }
@@ -180,10 +193,16 @@ impl Scenario {
         self
     }
 
-    /// The last running call is being interrupted.
+    /// The last running call is being interrupted, for a call that has gone.
     fn preempting(mut self) -> Self {
         self.active.last_mut().unwrap().preempting = true;
         self
+    }
+
+    /// The last running call is being interrupted for `call`.
+    fn preempting_for(mut self, call: u64) -> Self {
+        self.active.last_mut().unwrap().preempted_for = Some(CallId(call));
+        self.preempting()
     }
 
     fn world(&self) -> World {
@@ -228,11 +247,15 @@ impl Scenario {
                             class: w.class,
                             preemptible: w.class == Batch,
                             preempting: false,
+                            preempted_for: None,
                         });
                     }
-                    PlanAction::Preempt { call, .. } => {
+                    PlanAction::Preempt {
+                        call, place_for, ..
+                    } => {
                         let active = self.active.iter_mut().find(|a| a.call == *call).unwrap();
                         active.preempting = true;
+                        active.preempted_for = Some(*place_for);
                     }
                     other => panic!("not part of this scenario: {other:?}"),
                 }
@@ -314,12 +337,25 @@ fn online_but_not_ready_waits() {
         .waiting(2, "m1", Batch, 0);
     assert_eq!(s.actions(), []);
 
-    // Not even when the only other node could be woken, until a threshold says so.
-    let s = Scenario::new()
-        .node(online("a").serves(&["m1"]).not_ready())
-        .node(off("b").serves(&["m1"]))
-        .waiting(1, "m1", Interactive, 19);
-    assert_eq!(s.actions(), []);
+    // Not even when another node could be woken and the call has waited for
+    // long: a has just come up, and will be ready in a moment. It is another
+    // matter if it has been so for as long as a call waits before a second node
+    // is woken.
+    let up_for = |seconds, class, waited| {
+        Scenario::new()
+            .node(online("a").serves(&["m1"]).not_ready().coming_for(seconds))
+            .node(off("b").serves(&["m1"]))
+            .waiting(1, "m1", class, waited)
+    };
+    assert_eq!(up_for(0, Interactive, 200).actions(), []);
+    assert_eq!(up_for(19, Interactive, 200).actions(), []);
+    assert_eq!(up_for(20, Interactive, 19).actions(), []);
+    assert_eq!(up_for(20, Interactive, 20).actions(), [wake("b", 1)]);
+    assert_eq!(up_for(20, Interactive, 20).reasons(), ["waited_long"]);
+    assert_eq!(up_for(59, Agent, 200).actions(), []);
+    assert_eq!(up_for(60, Agent, 200).actions(), [wake("b", 1)]);
+    // Many calls in the queue are not a reason either.
+    assert_eq!(queue(up_for(0, Batch, 0), 2, 9, "m1", Batch).actions(), []);
 }
 
 #[test]
@@ -403,31 +439,41 @@ fn no_third_node_while_one_is_waking() {
 #[test]
 fn late_waking_node_gets_a_backup() {
     // a is on its way and b could be woken too, but a normal wake-up takes
-    // about 40 s: b is only a backup for a node that is late, which a long
-    // wait shows. The wait that counts is the longer of the class threshold
-    // and half the wake timeout (180 s by default).
-    let waking = |class, waited| {
+    // about 40 s: b is only a backup for a node that is late. It is after half
+    // the wake timeout (180 s by default).
+    let waking = |class, coming_for, waited| {
         Scenario::new()
-            .node(node("a", NodePhase::Waking).serves(&["m1"]))
+            .node(
+                node("a", NodePhase::Waking)
+                    .coming_for(coming_for)
+                    .serves(&["m1"]),
+            )
             .node(off("b").serves(&["m1"]))
             .waiting(1, "m1", class, waited)
     };
-    assert_eq!(waking(Interactive, 89).actions(), []);
-    assert_eq!(waking(Interactive, 90).actions(), [wake("b", 1)]);
-    assert_eq!(waking(Interactive, 90).reasons(), ["node_late"]);
-    assert_eq!(waking(Agent, 89).actions(), []);
-    assert_eq!(waking(Agent, 90).actions(), [wake("b", 1)]);
-    // Batch has a longer threshold of its own.
-    assert_eq!(waking(Batch, 599).actions(), []);
-    assert_eq!(waking(Batch, 600).actions(), [wake("b", 1)]);
+    for class in [Interactive, Agent] {
+        assert_eq!(waking(class, 89, 89).actions(), []);
+        assert_eq!(waking(class, 90, 90).actions(), [wake("b", 1)]);
+        assert_eq!(waking(class, 90, 90).reasons(), ["node_late"]);
+        // A long wait that began before does not make the node late.
+        assert_eq!(waking(class, 1, 200).actions(), []);
+        assert_eq!(waking(class, 89, 200).actions(), []);
+    }
+    // The call has to have waited too, as for any other node.
+    assert_eq!(waking(Interactive, 100, 19).actions(), []);
+    assert_eq!(waking(Interactive, 100, 20).actions(), [wake("b", 1)]);
+    assert_eq!(waking(Agent, 100, 59).actions(), []);
+    assert_eq!(waking(Agent, 100, 60).actions(), [wake("b", 1)]);
+    assert_eq!(waking(Batch, 100, 599).actions(), []);
+    assert_eq!(waking(Batch, 100, 600).actions(), [wake("b", 1)]);
     // System never wakes.
-    assert_eq!(waking(System, 100).actions(), []);
+    assert_eq!(waking(System, 100, 100).actions(), []);
 
     // The timeout is the policy's.
-    let mut patient = waking(Agent, 299);
+    let mut patient = waking(Agent, 299, 299);
     patient.policy.wake_timeout_s = 600;
     assert_eq!(patient.actions(), []);
-    let mut patient = waking(Agent, 300);
+    let mut patient = waking(Agent, 300, 300);
     patient.policy.wake_timeout_s = 600;
     assert_eq!(patient.actions(), [wake("b", 1)]);
 
@@ -449,7 +495,7 @@ fn late_waking_node_gets_a_backup() {
 
     // Another candidate that is online will take the call when it is free.
     let s = Scenario::new()
-        .node(node("a", NodePhase::Waking).serves(&["m1"]))
+        .node(node("a", NodePhase::Waking).coming_for(100).serves(&["m1"]))
         .node(off("b").serves(&["m1"]))
         .node(online("c").serves(&["m1", "m2"]).loaded("m2"))
         .running(100, "c", "m2", Interactive)
@@ -471,7 +517,7 @@ fn one_backup_for_a_late_node_and_no_more() {
     // wait is not a reason to wake c and d one after the other.
     let nodes = |b: NodePhase| {
         Scenario::new()
-            .node(node("a", NodePhase::Waking).serves(&["m1"]))
+            .node(node("a", NodePhase::Waking).coming_for(90).serves(&["m1"]))
             .node(node("b", b).serves(&["m1"]))
             .node(off("c").serves(&["m1"]))
             .node(off("d").serves(&["m1"]))
@@ -542,7 +588,11 @@ fn wake_prefers_home_then_configuration_order() {
     // ...and a home node that cannot be woken is not chosen.
     let s = Scenario::new()
         .node(off("a").serves(&["m1"]))
-        .node(node("b", NodePhase::Unreachable).serves(&["m1"]))
+        .node(
+            node("b", NodePhase::Unreachable)
+                .coming_for(20)
+                .serves(&["m1"]),
+        )
         .home("m1", "b");
     assert_eq!(call(s).actions(), [wake("a", 1)]);
 }
@@ -561,6 +611,24 @@ fn unreachable_node_is_waited_for_not_woken() {
         .node(node("a", NodePhase::Unreachable).serves(&["m1"]))
         .waiting(1, "m1", Interactive, 0);
     assert_eq!(s.actions(), []);
+
+    // Its agent may just be starting again: another node is woken only if it
+    // stays away for as long as a call waits before that.
+    let away_for = |seconds, class| {
+        Scenario::new()
+            .node(
+                node("a", NodePhase::Unreachable)
+                    .coming_for(seconds)
+                    .serves(&["m1"]),
+            )
+            .node(off("b").serves(&["m1"]))
+            .waiting(1, "m1", class, 200)
+    };
+    assert_eq!(away_for(19, Interactive).actions(), []);
+    assert_eq!(away_for(20, Interactive).actions(), [wake("b", 1)]);
+    assert_eq!(away_for(20, Interactive).reasons(), ["no_node_online"]);
+    assert_eq!(away_for(59, Agent).actions(), []);
+    assert_eq!(away_for(60, Agent).actions(), [wake("b", 1)]);
 }
 
 #[test]
@@ -991,22 +1059,23 @@ fn promoted_batch_ranks_as_agent() {
 // ------------------------------------------------------------ preemption
 
 #[test]
-fn interactive_preempts_one_batch() {
+fn an_interactive_call_preempts_one_batch() {
     let s = Scenario::new()
         .node(online("a").serves(&["m1"]).loaded("m1"))
         .running(100, "a", "m1", Batch)
         .waiting(1, "m1", Interactive, 0);
     assert_eq!(s.actions(), [preempt(100, "a")]);
 
-    // Only one, even though two could go and two calls wait.
+    // Only one, even though two could go. If two calls wait, one for each.
     let s = Scenario::new()
         .node(online("a").serves(&["m1"]).loaded("m1"))
         .slots("m1", 2)
         .running(100, "a", "m1", Batch)
         .running(101, "a", "m1", Batch)
-        .waiting(1, "m1", Interactive, 0)
-        .waiting(2, "m1", Interactive, 0);
+        .waiting(1, "m1", Interactive, 0);
     assert_eq!(s.actions(), [preempt(101, "a")]);
+    let s = s.waiting(2, "m1", Interactive, 0);
+    assert_eq!(s.actions(), [preempt(101, "a"), preempt_for(2, 100, "a")]);
 }
 
 #[test]
@@ -1020,8 +1089,8 @@ fn no_second_preempt_while_one_is_in_progress() {
         .waiting(1, "m1", Interactive, 0);
     assert_eq!(s.actions(), []);
 
-    // The call that waits is the one the interruption is for, most likely:
-    // it does not interrupt a second call on another of its nodes.
+    // The interruption was for a call that has gone: the place is there for
+    // the taking, and no other call is interrupted on another node.
     let s = Scenario::new()
         .node(online("a").serves(&["m1"]).loaded("m1"))
         .node(online("b").serves(&["m1"]).loaded("m1"))
@@ -1045,8 +1114,8 @@ fn no_second_preempt_while_one_is_in_progress() {
 #[test]
 fn freed_slot_is_kept_for_the_interactive_call() {
     // m1 fills the node with batch calls and the interactive call wants m2:
-    // the node has to be emptied, one call per second, and in the meantime
-    // none of the calls sent away comes back.
+    // the node has to be emptied, and none of the calls sent away comes back
+    // before the interactive call has had it.
     for slots in [2u64, 3] {
         let mut s = Scenario::new()
             .node(online("a").serves(&["m1", "m2"]).loaded("m1"))
@@ -1054,11 +1123,10 @@ fn freed_slot_is_kept_for_the_interactive_call() {
         for call in 100..100 + slots {
             s = s.running(call, "a", "m1", Batch);
         }
-        let steps = s.waiting(1, "m2", Interactive, 0).run(slots as usize + 3);
+        let steps = s.waiting(1, "m2", Interactive, 0).run(4);
 
-        let mut expected: Vec<Vec<PlanAction>> = (0..slots)
-            .map(|i| vec![preempt(100 + slots - 1 - i, "a")])
-            .collect();
+        let all = (100..100 + slots).rev();
+        let mut expected = vec![all.map(|call| preempt(call, "a")).collect()];
         expected.push(vec![dispatch(1, "a")]);
         expected.extend([vec![], vec![]]);
         assert_eq!(steps, expected, "{slots} slots");
@@ -1182,8 +1250,11 @@ fn the_node_that_holds_the_model_is_emptied_before_the_session_node() {
     );
 }
 
+/// Two nodes, each with a batch call in the only place, and two interactive
+/// calls: each has a place of its own on the way at once. The second does not
+/// wait for the first to have had its own.
 #[test]
-fn one_preempt_per_pass() {
+fn two_interactive_calls_have_a_node_each_emptied() {
     let s = Scenario::new()
         .node(online("a").serves(&["m1"]).loaded("m1"))
         .node(online("b").serves(&["m1"]).loaded("m1"))
@@ -1191,7 +1262,116 @@ fn one_preempt_per_pass() {
         .running(101, "b", "m1", Batch)
         .waiting(1, "m1", Interactive, 0)
         .waiting(2, "m1", Interactive, 0);
+    assert_eq!(s.actions(), [preempt(100, "a"), preempt_for(2, 101, "b")]);
+    assert_eq!(
+        s.run(3)[1..],
+        [vec![dispatch(1, "a"), dispatch(2, "b")], vec![]]
+    );
+}
+
+/// The place that is on its way for one call is not counted by another, be it
+/// the first of the two or not: neither waits for the other, and nobody is
+/// interrupted twice over.
+#[test]
+fn a_place_on_its_way_is_for_one_call() {
+    let world = |on_a_for| {
+        Scenario::new()
+            .node(online("a").serves(&["m1"]).loaded("m1"))
+            .node(online("b").serves(&["m1"]).loaded("m1"))
+            .running(100, "a", "m1", Batch)
+            .preempting_for(on_a_for)
+            .running(101, "b", "m1", Batch)
+            .waiting(1, "m1", Interactive, 0)
+            .waiting(2, "m1", Interactive, 0)
+    };
+    assert_eq!(world(1).actions(), [preempt_for(2, 101, "b")]);
+    assert_eq!(world(2).actions(), [preempt_for(1, 101, "b")]);
+}
+
+/// Two calls for the same model both fit on the node that is emptied for the
+/// first: no other is emptied for the second. A third would not fit.
+#[test]
+fn calls_for_the_same_model_share_the_node_that_is_emptied() {
+    let s = Scenario::new()
+        .node(online("a").serves(&["m1", "m2"]).loaded("m1"))
+        .node(online("b").serves(&["m1", "m2"]).loaded("m1"))
+        .slots("m2", 2)
+        .running(100, "a", "m1", Batch)
+        .running(110, "b", "m1", Batch)
+        .waiting(1, "m2", Interactive, 0)
+        .waiting(2, "m2", Interactive, 0);
     assert_eq!(s.actions(), [preempt(100, "a")]);
+    let s = s.waiting(3, "m2", Interactive, 0);
+    assert_eq!(s.actions(), [preempt(100, "a"), preempt_for(3, 110, "b")]);
+    assert_eq!(
+        s.run(3)[1..],
+        [
+            vec![dispatch(1, "a"), dispatch(2, "a"), dispatch(3, "b")],
+            vec![]
+        ]
+    );
+}
+
+/// Call 100 has left the node, call 101 is about to: the free place is not for
+/// a later call that wants the model the node is giving up, or call 1 would
+/// have had the node emptied for nothing.
+#[test]
+fn a_node_being_emptied_is_not_filled_again_by_a_later_call() {
+    let s = Scenario::new()
+        .node(online("a").serves(&["m1", "m2"]).loaded("m1"))
+        .slots("m1", 2)
+        .running(101, "a", "m1", Batch)
+        .preempting_for(1)
+        .waiting(1, "m2", Interactive, 5)
+        .waiting(2, "m1", Interactive, 0);
+    assert_eq!(s.actions(), []);
+    // One that came first has the place all the same.
+    let s = Scenario::new()
+        .node(online("a").serves(&["m1", "m2"]).loaded("m1"))
+        .slots("m1", 2)
+        .running(101, "a", "m1", Batch)
+        .preempting_for(1)
+        .waiting(2, "m1", Interactive, 5)
+        .waiting(1, "m2", Interactive, 0);
+    assert_eq!(s.actions(), [dispatch(2, "a")]);
+}
+
+/// The two want different models: they do not count on the same node, and a
+/// batch call that waits is not sent to the other one, to be interrupted there
+/// as soon as the first call has gone.
+#[test]
+fn two_interactive_calls_do_not_count_on_the_same_node() {
+    let s = Scenario::new()
+        .node(online("a").serves(&["m1", "m2", "m3"]).loaded("m3"))
+        .node(online("b").serves(&["m1", "m2", "m3"]).loaded("m3"))
+        .slots("m3", 2)
+        .running(100, "a", "m3", Batch)
+        .running(110, "b", "m3", Batch)
+        .waiting(1, "m1", Interactive, 0)
+        .waiting(2, "m2", Interactive, 0)
+        .waiting(300, "m3", Batch, 0);
+    let steps = s.run(3);
+    let started: Vec<_> = steps.concat();
+    assert!(!started.contains(&dispatch(300, "b")), "{steps:?}");
+    assert_eq!(steps[1], [dispatch(1, "a"), dispatch(2, "b")], "{steps:?}");
+}
+
+/// A node that has to give up its model is emptied all at once. One call at a
+/// time, the one that stays could begin its answer in the meantime: the place
+/// is lost, and the call that has left was interrupted for nothing.
+#[test]
+fn a_node_is_emptied_all_at_once() {
+    let s = Scenario::new()
+        .node(online("a").serves(&["m1", "m2"]).loaded("m1"))
+        .slots("m1", 3)
+        .running(100, "a", "m1", Batch)
+        .running(101, "a", "m1", Batch)
+        .running(102, "a", "m1", Batch)
+        .waiting(1, "m2", Interactive, 0);
+    assert_eq!(
+        s.actions(),
+        [preempt(102, "a"), preempt(101, "a"), preempt(100, "a")]
+    );
 }
 
 #[test]
@@ -1262,14 +1442,14 @@ fn preempt_only_when_it_gives_the_call_a_place() {
         .waiting(1, "m1", Interactive, 0);
     assert_eq!(s.actions(), [preempt(101, "a")]);
 
-    // When only batch calls hold the node, they can all go, one at a time.
+    // When only batch calls hold the node, they can all go.
     let s = Scenario::new()
         .node(online("a").serves(&["m1", "m2"]).loaded("m1"))
         .slots("m1", 2)
         .running(100, "a", "m1", Batch)
         .running(101, "a", "m1", Batch)
         .waiting(1, "m2", Interactive, 0);
-    assert_eq!(s.actions(), [preempt(101, "a")]);
+    assert_eq!(s.actions(), [preempt(101, "a"), preempt(100, "a")]);
 }
 
 #[test]
@@ -1433,7 +1613,7 @@ fn reasons_are_short_stable_words() {
     assert_eq!(
         reason(
             Scenario::new()
-                .node(node("a", NodePhase::Waking).serves(&["m1"]))
+                .node(node("a", NodePhase::Waking).coming_for(90).serves(&["m1"]))
                 .node(off("b").serves(&["m1"]))
                 .waiting(1, "m1", Interactive, 90)
         ),

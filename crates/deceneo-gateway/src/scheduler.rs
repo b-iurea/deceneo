@@ -145,7 +145,9 @@ pub struct SchedulerOptions {
     pub tick: Duration,
     /// How long a node whose connection was closed by the scheduler, or that
     /// was on when the previous run of the gateway ended, counts as about to be
-    /// back.
+    /// back. Longer than the longest wait of an agent between two attempts
+    /// (`backoff_max_ms`, 30 s), or a node that is on is taken for one that is
+    /// off, and another is woken in its place.
     pub reconnect_grace: Duration,
     /// How long a node gets no calls after one has ended there without an
     /// answer, or before the end of it.
@@ -156,7 +158,7 @@ impl Default for SchedulerOptions {
     fn default() -> Self {
         Self {
             tick: Duration::from_secs(1),
-            reconnect_grace: Duration::from_secs(15),
+            reconnect_grace: Duration::from_secs(35),
             failure_pause: Duration::from_secs(2),
         }
     }

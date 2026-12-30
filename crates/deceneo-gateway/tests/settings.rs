@@ -79,7 +79,7 @@ fn defaults_are_the_documented_ones() {
         status_interval_ms: 10_000,
         refusal_timeout_ms: 10_000,
         tick_ms: 1_000,
-        reconnect_grace_ms: 15_000,
+        reconnect_grace_ms: 35_000,
         failure_pause_ms: 2_000,
         database_timeout_ms: 10_000,
     };

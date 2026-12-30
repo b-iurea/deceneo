@@ -133,7 +133,7 @@ async fn close_link_gap_does_not_fail_calls() {
 
         clock.advance(seconds(61));
         assert!(matches!(agent.next().await, FromGateway::Closed(_)));
-        clock.advance(seconds(14));
+        clock.advance(seconds(34));
         settle().await;
         let view = gateway.node("node-a").await;
         assert_eq!((view.phase, view.held_off_until), (NodePhase::Waking, None));
@@ -590,6 +590,84 @@ async fn sessions_outlive_the_gateway() {
     }
 }
 
+/// A wake-up takes longer than a call for a person waits before a second node is
+/// switched on. The node that arrives says a moment later that it is ready:
+/// between the two it must not look like one that is up and of no use.
+#[tokio::test]
+async fn a_node_that_has_just_come_up_is_not_a_reason_to_wake_another() {
+    let nodes = config(&[
+        ("node-a", NOWHERE.to_owned()),
+        ("node-b", NOWHERE.to_owned()),
+    ]);
+    let (gateway, clock) = start(nodes).await;
+    let mut call = gateway
+        .submit("alice", TrafficClass::Interactive, "model-a")
+        .await;
+    gateway.until_phase("node-a", NodePhase::Waking).await;
+    clock.advance(seconds(45));
+    settle().await;
+    let _agent = gateway.online("node-a", "boot-1").await;
+    assert_eq!(go(&mut call).await, node_id("node-a"));
+    assert_eq!(gateway.node("node-b").await.phase, NodePhase::Off);
+}
+
+/// The agent of a node that is on starts again: a call that comes meanwhile
+/// waits for it, and no other node is woken.
+#[tokio::test]
+async fn a_node_whose_agent_starts_again_is_waited_for() {
+    let nodes = config(&[
+        ("node-a", NOWHERE.to_owned()),
+        ("node-b", NOWHERE.to_owned()),
+    ]);
+    let (gateway, clock) = start(nodes).await;
+    for comes_back in [true, false] {
+        let agent = gateway.online("node-b", "boot-1").await;
+        clock.advance(seconds(100));
+        drop(agent);
+        gateway.until_phase("node-b", NodePhase::Unreachable).await;
+        let mut call = gateway
+            .submit("alice", TrafficClass::Interactive, "model-a")
+            .await;
+        clock.advance(seconds(19));
+        settle().await;
+        assert_eq!(gateway.wake.count(), 0);
+        if comes_back {
+            let _agent = gateway.online("node-b", "boot-1").await;
+            assert_eq!(go(&mut call).await, node_id("node-b"));
+            assert_eq!(gateway.wake.count(), 0);
+        } else {
+            clock.advance(seconds(1));
+            gateway.until_wol(1).await;
+        }
+    }
+}
+
+/// What makes a node late is how long it has been on its way, not how long the
+/// call has waited: one that comes when the node is late already does not wait
+/// for as long again before another is woken.
+#[tokio::test]
+async fn a_late_node_has_a_backup_also_for_a_call_that_has_just_come() {
+    let nodes = config(&[
+        ("node-a", NOWHERE.to_owned()),
+        ("node-b", NOWHERE.to_owned()),
+    ]);
+    let (gateway, clock) = start(nodes).await;
+    let first = gateway
+        .submit("alice", TrafficClass::Interactive, "model-a")
+        .await;
+    gateway.until_phase("node-a", NodePhase::Waking).await;
+    clock.advance(seconds(65));
+    drop(first);
+    let _second = gateway
+        .submit("alice", TrafficClass::Interactive, "model-a")
+        .await;
+    clock.advance(seconds(24));
+    settle().await;
+    assert_eq!(gateway.node("node-b").await.phase, NodePhase::Off);
+    clock.advance(seconds(1));
+    gateway.until_phase("node-b", NodePhase::Waking).await;
+}
+
 /// The gateway is started again while a node is on: its agent will be back in a
 /// moment. A call that comes before that waits for it. Waking a node, which
 /// could well be another one, would start a machine for nothing.
@@ -611,7 +689,7 @@ async fn a_node_that_was_on_before_a_restart_is_waited_for() {
         let mut call = gateway
             .submit("alice", TrafficClass::Interactive, "model-a")
             .await;
-        clock.advance(seconds(14));
+        clock.advance(seconds(34));
         settle().await;
         assert_eq!(gateway.wake.count(), 0);
         if comes_back {
