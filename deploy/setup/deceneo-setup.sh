@@ -254,6 +254,9 @@ ending() {
         say "It did not go well. What was made until now is taken away ..."
         undo_unfinished
         say "Nothing of it is left on this machine."
+    elif $first_time && [[ -d $own ]]; then
+        # Stopped before the first line of its notes.
+        rmdir --ignore-fail-on-non-empty "$own"
     fi
     ((${#new_bundle[@]} == 0)) || runuser --user "${new_bundle[0]}" -- rm --force -- "${new_bundle[1]:?}"
     rm --recursive --force -- "${work:?}"
