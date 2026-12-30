@@ -157,7 +157,7 @@ The first time they download the images and dependencies, and take longer.
 To understand the choices:
 
 - [architecture](docs/architecture.md): how it must behave. In case of doubt, it wins;
-- [roadmap](docs/roadmap.md): how it is built, and the eight milestones;
+- [roadmap](docs/roadmap.md): how it is built, the milestones, and [what comes next](docs/roadmap.md#next-releases);
 - [docs/decisions/](docs/decisions): the decisions taken along the way, with the reason.
 - [choices-milestone-1](docs/choices-milestone-1.md): the same in brief, with what it costs to change them.
 - [deferred](docs/deferred.md): known defects and limits, to be closed later.

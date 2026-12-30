@@ -279,6 +279,34 @@ Each one ends with something usable, green tests and a test procedure on the har
 | 7 | **Consolidation.** Orchestrated updates, the identity provider, the log store, backups to the backup store with a tested restore, key rotation, runbooks | A full update cycle without SSH, with a tested rollback |
 | 8 | **System One**, only if the logs show decisions that can be improved. First in shadow mode, with no effects | Metrics equal to or better than the rules; can be switched off instantly |
 
+### Next releases
+
+Decided on 30 December 2026, after the first two real nodes: adding a node by hand takes too long, and models should not have to be copied into the gateway's settings. This is the order of the work from here on; where it differs from the table above, this wins.
+
+| Release | What | Done when |
+|---|---|---|
+| **0.2** | **First, the models describe themselves.** The agent reads them from `GET /v1/models` of llama-swap: context, longest answer, reasoning levels, text and images, tools, aliases. The gateway keeps them in `models.toml` and gives the same data to the programs in its own `/v1/models`. Then the hardware of the nodes, the clients in `clients.toml`, and the dashboard in tabs | A model added to llama-swap appears at the gateway without touching a file, and a program that asks for the list gets the right context and reasoning levels |
+| **0.3** | **Pairing.** A new agent shows itself to the gateway with a key of its own, and a person accepts it in the dashboard. Nodes in `nodes.toml`. A small proxy without privileges in front of llama-swap, in place of the certificates and keys made by hand | A node is added without copying a file and without the passphrase of the authority |
+| **0.4** | **The machine is recognised.** On an empty machine the agent finds out what is there (Strix Halo first, then NVIDIA) and suggests the engines and the set-up; it installs only after a yes | An empty machine gets a suggestion that works |
+| Later | Whether the proxy should take the place of llama-swap | — |
+
+**Rules**
+- `config.toml` keeps only how the gateway works (timeouts, policy) and is written by people. `models.toml`, `nodes.toml` and `clients.toml` are written by the gateway alone, in its state directory, and changed from the dashboard or with `deceneo-ctl`: one writer for each file.
+- An accepted node is trusted: its models are served at once, without being approved one by one. The same name on two nodes means the same model; if what they say of it differs, the dashboard warns.
+- What llama-swap does not say (reasoning levels come from the `metadata` of its settings, and may be missing) is shown as unknown, never guessed.
+- Today's `config.toml` is converted by itself, with a copy and a way back.
+
+**The dashboard** is for operating and for watching the flow of the calls. A first draft of the tabs:
+
+| Tab | Shows | Does |
+|---|---|---|
+| Home | the nodes, the models served, calls running and waiting, the last problems | wake, keep awake |
+| Nodes | the list, and for each node its hardware, sensors, versions, models and switch-ons | accept, revoke, wake, switch off, maintenance |
+| Models | context, reasoning levels, on which nodes, loaded or not | hide, give a second name |
+| Calls | live: who, which model, which node and why that one, how it ended | stop a call |
+| Clients | the programs and when they were last seen | make and revoke a key |
+| Settings | what is in `config.toml` | at first nothing, view only |
+
 ---
 
 ## 11. To verify
