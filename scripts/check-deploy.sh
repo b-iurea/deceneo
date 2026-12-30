@@ -18,7 +18,10 @@ fi
 
 # NET_ADMIN is for the rules, which are loaded in the network of the container.
 # The directory of the network cards is empty: a test puts one there.
+# AppArmor, where Docker uses it (Ubuntu), lets nobody write in /sys, not even in the
+# directory that is put there for the network card that is not real.
 exec docker run --rm --init --interactive --network none --cap-add NET_ADMIN \
+    --security-opt apparmor=unconfined \
     --tmpfs /sys/class/net \
     --volume "$root:/repo:ro" --workdir /repo "$image" bash -s <<'INSIDE'
 set -Eeuo pipefail
