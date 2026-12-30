@@ -5,7 +5,7 @@
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 machine gateway "$gateway"
-version=0.1.1
+version=0.1.2
 archive=deceneo-$version-x86_64-linux.tar.gz
 files=$work/releases/v$version
 remember gateway
@@ -51,7 +51,7 @@ echo "$archive" >"$work/releases/plain"
 wrong 'Protocol "http"' "sent on to http, it does not go"
 rm "$work/releases/plain"
 ends 1 "cannot fetch" gateway "$fetched --version 7.7.7 gateway --yes"
-ends 1 "is not a version" gateway "$fetched --version ../../v0.1.1 gateway --yes"
+ends 1 "is not a version" gateway "$fetched --version ../../v0.1.2 gateway --yes"
 ends 1 "is not a version" gateway "curl -fsSL https://github.com/b-iurea/deceneo/releases/latest/download/install.sh | VERSION='1 2' bash -s -- gateway"
 unchanged gateway
 ok "nor to a version that is not there"

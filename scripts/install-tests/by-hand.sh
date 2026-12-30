@@ -8,7 +8,7 @@
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 machine gateway "$gateway"
-package=$TEST_FILES/unpacked/deceneo-0.1.1-x86_64-linux/bin
+package=$TEST_FILES/unpacked/deceneo-0.1.2-x86_64-linux/bin
 docker cp --quiet "${OLD_PROGRAMS:-$package}/." "$net-gateway:/root/programs"
 # An older one has no --stdin.
 docker cp --quiet "$package/deceneo-dashboard" "$net-gateway:/root/dashboard"
@@ -91,23 +91,23 @@ ends 1 "Back to the version installed by hand, with the database as it was, and 
 same
 ! on gateway "grep --recursive --files-with-matches spoiled /var/lib/deceneo" || die "the database is spoiled"
 ok "an update that does not work leaves the installation of before at work"
-latest 0.1.1
+latest 0.1.2
 typed gateway "curl -fsSL https://github.com/b-iurea/deceneo/releases/latest/download/install.sh | sudo bash -s -- gateway" \
     "Go on? Write yes" yes || die "it was not updated"
-grep --quiet "Here is the version installed by hand. It becomes Deceneo 0.1.1" "$said" || die "it does not say what it found"
+grep --quiet "Here is the version installed by hand. It becomes Deceneo 0.1.2" "$said" || die "it does not say what it found"
 same
 [[ $(on gateway "readlink /usr/local/bin/deceneo-gateway") == /usr/local/lib/deceneo/current/* ]] || die "it is not the new one"
 addition_stays
-ok "it becomes 0.1.1, and settings, keys, database and additions are the same"
+ok "it becomes 0.1.2, and settings, keys, database and additions are the same"
 ends 0 "Now it is the version installed by hand, and it works" gateway "deceneo-setup rollback --yes"
 same
-ends 0 "Now it is Deceneo 0.1.1, and it works" gateway "deceneo-setup rollback --yes"
+ends 0 "Now it is Deceneo 0.1.2, and it works" gateway "deceneo-setup rollback --yes"
 same
 ok "and there is a way back"
 ends 1 "enrol the node by hand" gateway "deceneo-setup add-node node-c --yes"
 ends 0 "Deceneo is gone" gateway "deceneo-setup uninstall --yes"
 everything | diff "$work/everything" - || die "something of the owner was deleted"
-latest 0.1.1
+latest 0.1.2
 ends 0 "with the settings that were there" gateway "$fetched gateway --yes"
 same
 addition_stays

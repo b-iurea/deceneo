@@ -114,25 +114,25 @@ ends 0 "nothing to do" gateway "$fetched gateway --yes"
 version_is 0.0.9
 ok "a second run changes nothing"
 
-latest 0.1.1
-ends 0 "Deceneo 0.1.1 is installed and works" gateway "$fetched gateway --yes"
-version_is 0.1.1
+latest 0.1.2
+ends 0 "Deceneo 0.1.2 is installed and works" gateway "$fetched gateway --yes"
+version_is 0.1.2
 [[ $(on gateway "grep ^RestartSec /etc/systemd/system/deceneo-gateway.service") == RestartSec=5 ]] || die "the unit is the old one"
 ok "an update changes programs and units, and nothing else"
 
 latest 0.3.0
-ends 1 "Back to Deceneo 0.1.1, with the database as it was, and it works" gateway "$fetched gateway --yes"
+ends 1 "Back to Deceneo 0.1.2, with the database as it was, and it works" gateway "$fetched gateway --yes"
 grep --quiet "this version does not work" "$said" || die "it does not say why"
-version_is 0.1.1
+version_is 0.1.2
 ! on gateway "grep --recursive --files-with-matches spoiled /var/lib/deceneo" || die "the database is spoiled"
-[[ $(on gateway "cd /usr/local/lib/deceneo/versions && ls | sed 's/-[^-]*$//'") == $'0.0.9\n0.1.1\n0.3.0' ]] || die "other versions are there"
+[[ $(on gateway "cd /usr/local/lib/deceneo/versions && ls | sed 's/-[^-]*$//'") == $'0.0.9\n0.1.2\n0.3.0' ]] || die "other versions are there"
 ok "an update that does not work goes back by itself, and says so"
 
 ends 0 "Now it is Deceneo 0.0.9, and it works" gateway "deceneo-setup rollback --yes"
 version_is 0.0.9
 [[ $(on gateway "grep ^RestartSec /etc/systemd/system/deceneo-gateway.service") == RestartSec=7 ]] || die "the unit is the new one"
-ends 0 "Now it is Deceneo 0.1.1, and it works" gateway "deceneo-setup rollback --yes"
-version_is 0.1.1
+ends 0 "Now it is Deceneo 0.1.2, and it works" gateway "deceneo-setup rollback --yes"
+version_is 0.1.2
 ok "rollback goes to the version before, and there again"
 
 on gateway "echo 'MemoryMax=300M' >>/etc/systemd/system/deceneo-gateway.service"
@@ -145,7 +145,7 @@ ok "a unit that somebody has changed is left"
 
 only_in_database written-after-the-update 3
 on gateway "$(documented "**To go back**" 2 | sed 's/rollback/& --yes/')" >"$said" 2>&1 || die "it did not go back"
-version_is 0.1.1
+version_is 0.1.2
 ends 0 "Now it is Deceneo 0.2.0" gateway "deceneo-setup rollback --yes"
 before="$(on gateway "cat /etc/deceneo/gateway.crt /etc/deceneo/dashboard.crt")"
 on gateway "$(documented "**The gateway and the dashboard**" 1)" >"$said" 2>&1 || die "the certificates were not renewed"
@@ -163,12 +163,12 @@ ends 0 "Deceneo is gone" gateway "deceneo-setup uninstall --yes"
 same_settings
 [[ -z $(on gateway "ls -d /usr/local/lib/deceneo /usr/local/bin/deceneo-* /usr/local/sbin/deceneo-* /etc/systemd/system/deceneo-*.service 2>/dev/null; pgrep -l deceneo || true") ]] ||
     die "something is left"
-latest 0.1.1
+latest 0.1.2
 ends 0 "with the settings that were there" gateway "$fetched gateway --yes"
-version_is 0.1.1
+version_is 0.1.2
 ok "uninstall leaves settings and database, and a new installation finds them"
 typed gateway "sudo deceneo-setup uninstall --purge" "Go on" no || true
-version_is 0.1.1
+version_is 0.1.2
 typed gateway "sudo deceneo-setup uninstall --purge" "Go on" yes || die "it was not removed"
 unchanged gateway
 ok "with --purge, and a yes, the machine is as it was at the beginning"

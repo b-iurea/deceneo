@@ -87,7 +87,7 @@ ok "A GATEWAY THAT WORKS STAYS, WITH ITS AUTHORITY AND ITS DATABASE, whatever th
 
 ends 0 "Deceneo is gone" gateway "deceneo-setup uninstall --purge --yes"
 on gateway "install --directory --mode 700 $own; cp /root/unfinished $own/; mkdir --parents /usr/local/lib/deceneo/versions"
-latest 0.1.1
+latest 0.1.2
 ends 0 "is installed and works" gateway "$fetched $gateway_command --yes"
 client_key="$(shown_key)"
 settings >"$work/settings"
@@ -131,7 +131,7 @@ on gateway "unlink $broken; systemctl daemon-reload; systemctl reset-failed $ser
 [[ -z $(notes) ]] || die "the notes are still there"
 copies >"$work/copies"
 ends 0 "Deceneo is gone" gateway "deceneo-setup uninstall --yes"
-ends 0 "with the settings that were there" gateway "$fetched --version 0.1.1 gateway --yes"
+ends 0 "with the settings that were there" gateway "$fetched --version 0.1.2 gateway --yes"
 copies | diff "$work/copies" - || die "a copy of the database was deleted"
 on gateway "systemctl stop deceneo-gateway
     cd /var/lib/deceneo && rm -f gateway.db* && runuser -u deceneo-gateway -- tar -x <$copy
@@ -187,12 +187,12 @@ on gateway "cd /usr/local/lib/deceneo
 ends 0 "nothing to do" gateway "$fetched --version 0.2.0 gateway"
 [[ $(on gateway "readlink /usr/local/lib/deceneo/previous") == "$(on gateway "cat /root/previous")" ]] ||
     die "the version before is not the one it was"
-ends 0 "Now it is Deceneo 0.1.1, and it works" gateway "deceneo-setup rollback --yes"
+ends 0 "Now it is Deceneo 0.1.2, and it works" gateway "deceneo-setup rollback --yes"
 same
 ok "\`rollback\` still knows the version of before"
 
 on gateway "systemctl stop deceneo-dashboard"
-ends 1 "deceneo-dashboard does not run" gateway "$fetched --version 0.1.1 gateway --yes"
+ends 1 "deceneo-dashboard does not run" gateway "$fetched --version 0.1.2 gateway --yes"
 on gateway "systemctl start deceneo-dashboard; sleep 1"
-ends 0 "nothing to do" gateway "$fetched --version 0.1.1 gateway --yes"
+ends 0 "nothing to do" gateway "$fetched --version 0.1.2 gateway --yes"
 ok "with the same version it says whether it works"

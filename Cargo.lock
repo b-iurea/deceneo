@@ -354,7 +354,7 @@ checksum = "4583a4551df46e2792f82ceeac45e850d2e2d5debba0b91f102385cda5b11f06"
 
 [[package]]
 name = "deceneo-agent"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -382,7 +382,7 @@ dependencies = [
 
 [[package]]
 name = "deceneo-ctl"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "anyhow",
  "axum",
@@ -405,7 +405,7 @@ dependencies = [
 
 [[package]]
 name = "deceneo-dashboard"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "anyhow",
  "argon2",
@@ -431,7 +431,7 @@ dependencies = [
 
 [[package]]
 name = "deceneo-e2e"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -456,7 +456,7 @@ dependencies = [
 
 [[package]]
 name = "deceneo-gateway"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "anyhow",
  "axum",
@@ -490,7 +490,7 @@ dependencies = [
 
 [[package]]
 name = "deceneo-proto"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "base64 0.22.1",
  "ed25519-dalek",
@@ -501,7 +501,7 @@ dependencies = [
 
 [[package]]
 name = "deceneo-sim"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "bytes",
  "deceneo-proto",
