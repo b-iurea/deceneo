@@ -200,6 +200,9 @@ impl Power for Switch {
 #[derive(Clone)]
 pub struct NodeOptions {
     pub engine: FakeOptions,
+    /// From the packet that wakes it to when its programs start. A test that wants to
+    /// see it `waking` needs more than `commit_stream_after_ms`.
+    pub boot_time: Duration,
     /// llama-swap answers as soon as the machine is on.
     pub engine_ready: bool,
 }
@@ -212,6 +215,7 @@ impl Default for NodeOptions {
                 tokens: 3,
                 ..FakeOptions::default()
             },
+            boot_time: Duration::ZERO,
             engine_ready: true,
         }
     }
@@ -351,6 +355,7 @@ impl Machine {
                     break;
                 }
             }
+            tokio::time::sleep(self.options.boot_time).await;
             let boot = self.state.borrow().1 + 1;
             std::fs::write(&self.boot_id, format!("boot-{boot}\n")).unwrap();
             let engine = Arc::new(FakeLlamaSwap::start(self.options.engine.clone()).await);

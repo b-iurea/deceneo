@@ -36,6 +36,7 @@ async fn cold_call_wakes_node_and_answers() {
             load_time: Duration::from_millis(60),
             ..NodeOptions::default().engine
         },
+        boot_time: Duration::from_millis(300),
         ..NodeOptions::default()
     };
     let site = Site::with(SiteOptions {
@@ -140,6 +141,7 @@ async fn call_during_shutdown_is_served_after_restart() {
 #[tokio::test]
 async fn agent_connected_before_llama_swap_ready_waits() {
     let node = NodeOptions {
+        boot_time: Duration::from_millis(300),
         engine_ready: false,
         ..NodeOptions::default()
     };
