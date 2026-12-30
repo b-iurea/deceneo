@@ -1,0 +1,37 @@
+[package]
+name = "deceneo-e2e"
+description = "Tests of the whole path: a real gateway and real agents, in front of nodes that are off until they are woken"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# Nothing to use: only tests.
+[dependencies]
+
+[dev-dependencies]
+anyhow.workspace = true
+base64.workspace = true
+clap.workspace = true
+deceneo-agent.workspace = true
+deceneo-ctl.workspace = true
+deceneo-dashboard.workspace = true
+deceneo-gateway.workspace = true
+deceneo-proto.workspace = true
+deceneo-sim.workspace = true
+ed25519-dalek.workspace = true
+log.workspace = true
+reqwest.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
+tokio-rustls.workspace = true
+tokio-util.workspace = true
+toml = { workspace = true, features = ["display"] }
+tracing = { workspace = true, features = ["std"] }
+
+[lints]
+workspace = true

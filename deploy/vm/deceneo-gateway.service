@@ -1,0 +1,64 @@
+# The Deceneo gateway. Goes to /etc/systemd/system/deceneo-gateway.service.
+#
+# It runs as a user of its own, which owns nothing but its state directory: it
+# can read the files in /etc/deceneo that its group may read, and change none.
+
+[Unit]
+Description=Deceneo gateway: the address of the AI models, and who wakes their nodes
+After=network.target
+
+[Service]
+# Not Type=notify: the gateway does not tell systemd when it is ready.
+Type=exec
+User=deceneo-gateway
+Group=deceneo-gateway
+ExecStart=/usr/local/bin/deceneo-gateway --config /etc/deceneo/gateway.toml
+Restart=on-failure
+RestartSec=5
+
+# The calls under way have 30 s to end (`stop_timeout_ms`), then the database is
+# written to its end. Raise this together with that setting: at least 15 s more.
+TimeoutStopSec=60
+
+# /var/lib/deceneo, for the database. It holds the hashes of the client keys and
+# who called what: nobody else has to read it.
+StateDirectory=deceneo
+StateDirectoryMode=0700
+UMask=0077
+
+# A connection of a client, one to a node, for each call under way.
+LimitNOFILE=8192
+
+# To listen on 443, and nothing else.
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=yes
+
+# The wake packets are broadcast UDP on an ordinary socket: AF_INET is enough.
+RestrictAddressFamilies=AF_INET AF_INET6
+
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectProc=invisible
+ProcSubset=pid
+RemoveIPC=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target

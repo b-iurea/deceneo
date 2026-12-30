@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 2f962ae49791e3fa2c6076eedf1a35112c4545c2ecf44d5213eb7b31f0d48804 # shrinks to (1, [Submit { class: 0, model: 0 }, Submit { class: 0, model: 0 }, Agent(0, Connect { new_boot: true })], false)
+cc c9dc72f175874e0d1fa89e410cb8e266a089bcef19b0f926864f1897c4fa5afd # shrinks to (2, [Submit { class: 0, model: 0 }, Agent(1, ShuttingDown), Submit { class: 0, model: 1 }, Agent(0, Restart), Submit { class: 2, model: 1 }, Turn(Index(6148914691236517206), Some(Answer)), Submit { class: 0, model: 1 }, Agent(1, Restart)], false)

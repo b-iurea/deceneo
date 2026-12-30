@@ -1,0 +1,6 @@
+# Build output and the cargo/rustup cache used by scripts/cargo.sh
+/target/
+/.cache/
+
+# Local working notes
+/.superpowers/

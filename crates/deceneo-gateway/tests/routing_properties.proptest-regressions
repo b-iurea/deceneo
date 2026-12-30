@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 0f436d5e313bcad2156264e360a1da3c4cea3d264c4779106d366a436757a15e # shrinks to gene = WorldGene { nodes: [NodeGene { phase: 6, ready: true, maintenance: false, lists: [true, true, false, true], loaded: 0, stale: false, busy_with: 0, running: [] }, NodeGene { phase: 6, ready: true, maintenance: false, lists: [true, true, true, true], loaded: 0, stale: false, busy_with: 0, running: [] }, NodeGene { phase: 6, ready: true, maintenance: false, lists: [true, true, true, true], loaded: 0, stale: false, busy_with: 0, running: [] }], models: [(1, None), (1, None), (1, None), (1, None)], waiting: [WaitingGene { model: 0, class: 0, waited_s: 90, session: None }, WaitingGene { model: 2, class: 0, waited_s: 0, session: None }], tight_policy: false }
+cc 38d18ebd77cae2996a07f561ec846c5636fe30f57caa90188438b95bc28d675f # shrinks to gene = WorldGene { nodes: [NodeGene { phase: 2, ready: true, maintenance: false, lists: [true, true, true, true], loaded: 2, stale: false, busy_with: 2, running: [(2, true, false)] }, NodeGene { phase: 2, ready: true, maintenance: false, lists: [true, true, true, true], loaded: 3, stale: false, busy_with: 3, running: [(2, true, false)] }], models: [(1, None), (1, None), (2, None), (2, None)], waiting: [WaitingGene { model: 0, class: 0, waited_s: 0, session: None }, WaitingGene { model: 3, class: 2, waited_s: 0, session: None }, WaitingGene { model: 2, class: 0, waited_s: 0, session: None }], tight_policy: false }

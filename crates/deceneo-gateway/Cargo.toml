@@ -1,0 +1,58 @@
+[package]
+name = "deceneo-gateway"
+description = "The gateway: call routing, node lifecycle, Wake-on-LAN, the WebSocket link with the node agents and the database"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+axum = { workspace = true, features = ["http1", "tokio", "ws"] }
+# Reads the commands it forwards, to record them.
+base64.workspace = true
+bytes.workspace = true
+clap.workspace = true
+deceneo-proto.workspace = true
+futures-util = { workspace = true, features = ["sink", "std"] }
+# `axum::serve` has no limits: see `serve.rs`.
+hyper = { workspace = true, features = ["http1", "server"] }
+hyper-util = { workspace = true, features = ["service", "tokio"] }
+reqwest.workspace = true
+# SQLite is compiled in: the musl release binary must not depend on a system library.
+rusqlite = { workspace = true, features = ["bundled"] }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+socket2.workspace = true
+subtle.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+tokio-rustls.workspace = true
+# Already built for axum's `ws`; named here to tell a message that is too big
+# from other read errors.
+tokio-tungstenite.workspace = true
+tokio-util.workspace = true
+toml.workspace = true
+tracing = { workspace = true, features = ["std"] }
+tracing-subscriber.workspace = true
+webpki.workspace = true
+
+[dev-dependencies]
+deceneo-sim.workspace = true
+futures-util = { workspace = true, features = ["async-await"] }
+log.workspace = true
+# `stream`: the tests send bodies of unknown length.
+reqwest = { workspace = true, features = ["stream"] }
+# `std` only: no process forking and no timeouts, the tests are plain functions.
+proptest = { workspace = true, features = ["std"] }
+tokio = { workspace = true, features = ["io-util", "process"] }
+tokio-tungstenite = { workspace = true, features = ["connect"] }
+# `display`: the tests write the configuration files they start from.
+toml = { workspace = true, features = ["display"] }
+
+[lints]
+workspace = true

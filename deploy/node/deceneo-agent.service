@@ -1,0 +1,75 @@
+# The Deceneo agent of an AI node. Goes to
+# /etc/systemd/system/deceneo-agent.service. It needs systemd 257 or later: on an
+# older one the locks that hold a shutdown back are not respected for root.
+#
+# It runs as root, because it switches the machine off and restarts a unit of
+# another user. The protections below take away what it does not need for that.
+# Left out, and why:
+#
+# - User=, DynamicUser=, PrivateUsers=: the system manager and logind do what it
+#   asks because it is root.
+# - ProtectHome=yes: a disk mounted under /home would no longer be measured.
+#   Read-only is enough.
+# - ProcSubset=pid: memory, processor and disks are read in /proc.
+# - PrivateNetwork=, IPAddressDeny=: it talks to the gateway and to llama-swap.
+# - AF_UNIX is allowed: that is how systemctl and timedatectl reach systemd.
+
+[Unit]
+Description=Deceneo agent: tells the gateway about this node and switches it off when idle
+# Not network-online.target: where a network never comes up it holds the boot for
+# two minutes. The agent tries again by itself until the gateway answers.
+After=network.target dbus.service
+# Without the agent the node stays on for ever: never give up starting it.
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+ExecStart=/usr/local/bin/deceneo-agent --config /etc/deceneo/agent.toml
+Restart=always
+RestartSec=5
+
+# The main loop says that it is alive twice in this time. Stuck, it is killed and
+# started again.
+WatchdogSec=30
+
+# It may have to resume a llama-swap it has paused. The signal goes to the agent
+# alone: a `systemctl poweroff` it is running must not be cut.
+TimeoutStopSec=40
+KillMode=mixed
+
+# /var/lib/deceneo, for the journal of the signed commands: what is in there is
+# not run a second time.
+StateDirectory=deceneo
+StateDirectoryMode=0700
+UMask=0077
+
+# The models take almost all the memory of the machine. If it runs out, this is
+# not what has to go.
+OOMScoreAdjust=-900
+
+# To go through directories of others, on the way to the disks it measures.
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target

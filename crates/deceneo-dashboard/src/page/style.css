@@ -1,0 +1,609 @@
+/* An instrument panel: dense, quiet, and colour only where it says something.
+ * A tone is the colour of a state, always beside its word. */
+
+:root {
+  color-scheme: light dark;
+  --ground: #eef0f2;
+  --panel: #ffffff;
+  --line: #d5d9dd;
+  --ink: #1a1e22;
+  --quiet: #565f68;
+  --track: #dfe3e7;
+  --fill: #53708a;
+  --good: #1a6e33;
+  --info: #1f5fa6;
+  --warn: #855000;
+  --bad: #b02a20;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #111417;
+    --panel: #1a1e22;
+    --line: #333a41;
+    --ink: #e4e7ea;
+    --quiet: #9aa5af;
+    --track: #333a41;
+    --fill: #7d9bb5;
+    --good: #66c285;
+    --info: #7fb2ec;
+    --warn: #dca443;
+    --bad: #f08a80;
+  }
+}
+
+*, ::before {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font: 14px/1.4 system-ui, "Segoe UI", "Liberation Sans", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+h1, h2, h3, h4, p, ul, dl, dd {
+  margin: 0;
+  padding: 0;
+}
+
+ul {
+  list-style: none;
+}
+
+.quiet, .hint, .empty, .more, dt {
+  color: var(--quiet);
+}
+
+/* A lamp and its word. */
+
+[data-tone="none"] { --tone: var(--quiet); }
+[data-tone="good"] { --tone: var(--good); }
+[data-tone="info"] { --tone: var(--info); }
+[data-tone="warn"] { --tone: var(--warn); }
+[data-tone="bad"] { --tone: var(--bad); }
+
+.lamp {
+  color: var(--tone, var(--quiet));
+}
+
+.lamp::before {
+  content: "";
+  display: inline-block;
+  width: 0.6em;
+  height: 0.6em;
+  margin-right: 0.45em;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* The last known values, when they are not those of now: no colour, because it
+ * would say something about the present. */
+
+.old {
+  --good: var(--quiet);
+  --info: var(--quiet);
+  --warn: var(--quiet);
+  --bad: var(--quiet);
+  --fill: var(--quiet);
+}
+
+.old .panel {
+  border-style: dashed;
+  border-color: var(--quiet);
+}
+
+.old .lamp::before {
+  background: none;
+  border: 2px solid currentColor;
+}
+
+.note {
+  margin-left: 0.5em;
+  color: var(--old-note);
+  font-weight: 600;
+}
+
+:root { --old-note: #855000; }
+@media (prefers-color-scheme: dark) { :root { --old-note: #dca443; } }
+
+/* The frame. */
+
+header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 20px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+
+h1 {
+  font-size: 16px;
+  font-weight: 650;
+}
+
+button {
+  padding: 4px 12px;
+  border: 1px solid var(--quiet);
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+button:hover {
+  border-color: var(--ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--info);
+  outline-offset: 2px;
+}
+
+header:has(#sign-out) {
+  align-items: center;
+}
+
+#sign-out {
+  margin-left: auto;
+}
+
+/* The sign-in. */
+
+.sign-in main {
+  display: block;
+  max-width: 360px;
+  padding: 12vh 16px 16px;
+}
+
+.sign-in form {
+  display: grid;
+  gap: 8px;
+  padding: 20px;
+}
+
+.sign-in h1 {
+  margin-bottom: 8px;
+  font-size: 20px;
+}
+
+.sign-in input, .sign-in button {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 4px;
+  /* Smaller, and a phone enlarges the whole page to write in it. */
+  font: inherit;
+  font-size: 16px;
+}
+
+.sign-in input {
+  border: 1px solid var(--quiet);
+  background: var(--ground);
+  color: var(--ink);
+}
+
+.sign-in button {
+  margin-top: 8px;
+  border-color: var(--info);
+  background: var(--info);
+  color: var(--panel);
+  font-weight: 600;
+}
+
+.problem {
+  color: var(--bad);
+}
+
+main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 14px 16px;
+  max-width: 1680px;
+  margin: 0 auto;
+  padding: 12px 16px;
+}
+
+section {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+h2 {
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.panel {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--panel);
+}
+
+#now .panel {
+  flex: 1;
+}
+
+footer {
+  max-width: 1680px;
+  margin: 0 auto;
+  padding: 0 16px 16px;
+  color: var(--quiet);
+  font-size: 13px;
+}
+
+/* A node. */
+
+.cards {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr));
+  gap: 12px;
+}
+
+.node {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+  align-content: start;
+  gap: 12px 32px;
+}
+
+.node h3 {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.state {
+  font-size: 32px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.state::before {
+  width: 0.5em;
+  height: 0.5em;
+  margin-right: 0.35em;
+}
+
+.detail {
+  min-height: 2.8em;
+  margin-bottom: 8px;
+}
+
+h4 {
+  margin-bottom: 4px;
+  color: var(--quiet);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.sample.old h4 {
+  color: var(--old-note);
+  font-weight: 600;
+}
+
+.sample.old dd,
+.node dd.old {
+  color: var(--quiet);
+}
+
+.node dd.old::after {
+  content: " (old data)";
+  color: var(--old-note);
+}
+
+.node dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 0 12px;
+  padding: 4px 0;
+  border-top: 1px solid var(--line);
+}
+
+.node dd {
+  overflow-wrap: anywhere;
+}
+
+.node dt {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.node .missing {
+  color: var(--quiet);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+dd[data-tone="bad"] {
+  color: var(--bad);
+}
+
+.node .readings {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 16px;
+}
+
+.node .readings > div {
+  display: block;
+}
+
+.readings dd:not(.hint) {
+  min-height: 28px;
+  font-size: 20px;
+  line-height: 28px;
+}
+
+.readings .missing:not(.hint) {
+  font-size: 13px;
+}
+
+.hint {
+  font-size: 12px;
+}
+
+.bar {
+  grid-column: 1 / -1;
+  height: 6px;
+  margin: 3px 0 2px;
+}
+
+.bar svg {
+  display: block;
+  width: 100%;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--track);
+}
+
+.bar rect {
+  fill: var(--fill);
+}
+
+/* What is going on now. */
+
+#now h3 {
+  color: var(--quiet);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+#running:not([hidden]) {
+  margin-top: 12px;
+}
+
+#waiting[hidden] + #running {
+  margin-top: 0;
+}
+
+#now li {
+  display: flex;
+  gap: 8px;
+  padding: 4px 0;
+  border-top: 1px solid var(--line);
+}
+
+#now .name {
+  flex: 1;
+  min-width: 0;
+}
+
+.name, td.client, td.model span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* On one line if there is room, or one under the other. */
+td.model span {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: top;
+}
+
+/* The calls. */
+
+#calls .panel {
+  padding: 4px 14px 8px;
+}
+
+#calls .empty {
+  padding: 8px 0 4px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+th {
+  padding: 6px 8px 6px 0;
+  color: var(--quiet);
+  font-size: 12px;
+  font-weight: 400;
+  text-align: left;
+  vertical-align: bottom;
+}
+
+td {
+  padding: 4px 8px 4px 0;
+  border-top: 1px solid var(--line);
+  vertical-align: top;
+}
+
+th.when { width: 88px; }
+th.client { width: 96px; }
+th.number { width: 78px; }
+th.tokens { width: 104px; }
+th.start { width: 64px; }
+th.outcome { width: 160px; }
+
+th.number, td.number, th.tokens, td.tokens {
+  padding-right: 14px;
+  text-align: right;
+}
+
+td.start {
+  color: var(--info);
+}
+
+td.model .quiet:not(:empty)::before {
+  content: "→ ";
+}
+
+td.outcome {
+  padding-right: 0;
+}
+
+/* What happened. */
+
+#events li {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) max-content;
+  gap: 0 8px;
+  padding: 4px 0;
+  border-top: 1px solid var(--line);
+}
+
+#events li:first-child {
+  border-top: 0;
+}
+
+#events time {
+  color: var(--quiet);
+}
+
+#events .lamp, .outcome .lamp {
+  display: block;
+  padding-left: 1.05em;
+  overflow-wrap: anywhere;
+  text-indent: -1.05em;
+}
+
+#events .lamp {
+  color: inherit;
+}
+
+#events .lamp::before {
+  background: var(--tone);
+}
+
+#events.old .lamp::before {
+  background: none;
+  border-color: var(--quiet);
+}
+
+#events .message {
+  grid-column: 2 / -1;
+  padding-left: 1.05em;
+  overflow-wrap: anywhere;
+}
+
+#events .message:empty {
+  display: none;
+}
+
+/* A window that is not wide. */
+
+@media (max-width: 1080px) {
+  main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* A phone: each call is a small block instead of a row. */
+
+@media (max-width: 760px) {
+  header {
+    flex-wrap: wrap;
+    gap: 0 14px;
+    padding: 8px 12px;
+  }
+
+  /* The name and the button on one line, and the state below: it can be long. */
+  header:has(#sign-out) #link {
+    flex: 0 0 100%;
+    order: 1;
+  }
+
+  #sign-out button {
+    min-height: 40px;
+  }
+
+  main {
+    padding: 10px 12px;
+  }
+
+  footer {
+    padding: 0 12px 16px;
+  }
+
+  table, tbody {
+    display: block;
+  }
+
+  thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 14px;
+    padding: 6px 0;
+    border-top: 1px solid var(--line);
+  }
+
+  tr:first-child {
+    border-top: 0;
+  }
+
+  td, td.number, td.tokens {
+    padding: 0;
+    border: 0;
+    text-align: left;
+  }
+
+  td.model {
+    flex: 0 0 100%;
+    min-width: 0;
+    order: 1;
+  }
+
+  td.outcome {
+    margin-left: auto;
+  }
+
+  td.when, td.client, td.outcome {
+    order: 0;
+  }
+
+  td.number, td.tokens, td.start {
+    order: 2;
+  }
+
+  td[data-label]::before {
+    content: attr(data-label) " ";
+    color: var(--quiet);
+  }
+}

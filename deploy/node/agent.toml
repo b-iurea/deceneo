@@ -1,0 +1,71 @@
+# The agent of an AI node. Goes to /etc/deceneo/agent.toml; `enroll.sh` writes it
+# there with the right values. It is read only when the agent starts: after a
+# change,
+#
+#     sudo systemctl restart deceneo-agent
+#
+# No secret is here, only the names of the files that hold them (root:root, mode
+# 0600).
+
+# The same id as in the configuration of the gateway and in the certificate.
+node_id = "node-a"
+
+# The host must be a name or an address of the certificate of the gateway. Names
+# are looked up in /etc/hosts and in the DNS: those in `.local` do not work.
+gateway_url = "wss://192.0.2.10:7443"
+
+# https, or http on a loopback address. 127.0.0.1 has to be in the certificate of
+# llama-swap, beside the address the gateway uses.
+llama_swap_url = "https://127.0.0.1:8443"
+llama_swap_ca = "/etc/deceneo/ca.crt"
+# What llama-swap asks the agent for: the key must allow /running, /api/events
+# and /api/models/pause and /resume (the grant `operator`).
+llama_swap_api_key_file = "/etc/deceneo/llama-swap.key"
+
+# The network card the node is woken through, as in `ip -brief link`. If its
+# Wake-on-LAN is off the node is never switched off: nobody could wake it.
+lan_interface = "enp1s0"
+
+[tls]
+ca = "/etc/deceneo/ca.crt"
+cert = "/etc/deceneo/agent.crt"
+key = "/etc/deceneo/agent.key"
+
+# The unit that runs llama-swap. The agent restarts it once if it has not
+# answered for two minutes, or when a signed command says so. `user`: whose
+# service manager runs it; leave it out for a unit of the system.
+[llama_swap_unit]
+name = "llama-swap.service"
+user = "ai"
+
+# Who may sign commands (shutdown, restart of llama-swap, diagnostics): a name
+# and a public key, both printed by
+#
+#     deceneo-ctl keygen --id NAME --out FILE
+#
+# NOBODY HAS THE PRIVATE HALF OF THE KEY BELOW: it was made at random for this
+# example and thrown away. Put yours in its place. With no key at all every
+# command is refused, and all the rest works.
+[command_keys]
+example-operator = "7dncHKPuBzNf6BrV78I05tTAYTv3yz2jpPM67NmXF+0="
+
+# The waits, in milliseconds. heartbeat, telemetry, idle and orphan come from the
+# gateway as soon as the agent is connected; here is what holds until then.
+[timings]
+# heartbeat_ms = 10000
+# telemetry_ms = 30000
+# idle_timeout_ms = 900000
+# orphan_timeout_ms = 1800000
+# settle_ms = 1000
+# power_off_grace_ms = 120000
+# snapshot_refresh_ms = 60000
+# request_timeout_ms = 5000
+#
+# Pausing includes stopping the model: more than `unloadTimeout` of llama-swap.
+# pause_timeout_ms = 60000
+# llama_swap_retry_ms = 1000
+# llama_swap_restart_ms = 120000
+# link_timeout_ms = 10000
+# backoff_min_ms = 1000
+# backoff_max_ms = 30000
+# tick_ms = 250

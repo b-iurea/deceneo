@@ -1,0 +1,64 @@
+# EXAMPLE of a unit for llama-swap on a node, with TLS. A unit of the user that
+# runs the engines, not of the system: it goes to
+#
+#     /home/ai/.config/systemd/user/llama-swap.service
+#
+# (`ai` is that user, here and in agent.toml) and needs that user's services to
+# start with the machine, without anybody logging in:
+#
+#     sudo loginctl enable-linger ai
+#
+# No script of Deceneo installs or changes it. Where a llama-swap is already in
+# use keep its unit, and give it only what is missing: the two TLS options, a
+# listening address the gateway can reach, keys.
+#
+# Written for llama-swap v286, and tried with it. The options come
+# from `llama-swap.go` of that version and the settings from its
+# docs/config.example.yaml. v284 has the same ones; TLS files, keys as hashes and
+# pause together need v282 or later.
+#
+# Tried with engines in rootless podman, and on a node with an AMD GPU with an
+# engine that runs on the machine itself. There `ExecStartPre` named the files of
+# that GPU: in the general form it has here it has been tried only in a container.
+
+[Unit]
+Description=llama-swap: loads the models and serves them on this node
+
+[Service]
+# At boot llama-swap can be up a second before udev has given the group of this
+# user its rights on the files of the GPU. The gateway sends the call that woke
+# the node at once, the engine finds no GPU and ends ("upstream command exited
+# prematurely"), and that call fails. So wait until all the render nodes there are
+# can be written, and /dev/kfd, which only AMD's driver has and makes before them:
+# for 30 s at most, then start all the same. That is what happens at every start
+# on a machine without a GPU, with one that has no render node, or with a render
+# node that this user may not write: there, take this out.
+ExecStartPre=/bin/sh -c ' \
+    ready() { \
+        [ ! -e /dev/kfd ] || [ -w /dev/kfd ] || return 1; \
+        for node in /dev/dri/renderD*; do [ -w "$node" ] || return 1; done; \
+    }; \
+    n=0; \
+    until ready; do \
+        n=$((n+1)); \
+        [ $n -le 300 ] || { echo "the GPU is not there after 30 s"; exit 0; }; \
+        sleep 0.1; \
+    done; \
+    echo "GPU ready after $n tenths of a second"'
+# No key among the arguments, where every user of the machine would read it: the
+# keys are hashes in auth.yaml, named by config.yaml.
+ExecStart=/usr/local/bin/llama-swap \
+    -config %h/.config/llama-swap/config.yaml \
+    -listen 0.0.0.0:8443 \
+    -tls-cert-file %h/.config/llama-swap/llama-swap.crt \
+    -tls-key-file %h/.config/llama-swap/llama-swap.key
+Restart=always
+RestartSec=5
+# When stopped it lets the answers under way end, for 30 s, then it stops the
+# models, and after 35 s it gives up. The signal goes to llama-swap alone, or the
+# engines would be gone before their answers.
+KillMode=mixed
+TimeoutStopSec=45
+
+[Install]
+WantedBy=default.target

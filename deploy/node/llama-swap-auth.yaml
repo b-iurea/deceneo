@@ -1,0 +1,20 @@
+# EXAMPLE of the keys of llama-swap, v286. It goes to
+# /home/ai/.config/llama-swap/auth.yaml, mode 0600. llama-swap reads it again when
+# it changes: no restart, and the models stay loaded.
+#
+# Two keys, each made on the machine that uses it and kept there. Here are their
+# hashes alone, so no key has to travel. NOBODY HAS THE KEYS OF THE HASHES BELOW:
+# they were made at random for this example and thrown away.
+keys:
+  # The gateway sends calls to the models, and can do nothing else.
+  - name: deceneo-gateway
+    key: sha256:cd5d325010d7258efc74757cb5168fcd0d5722182c24c2021e3973909560d3cc
+    grants:
+      - inference
+      - model: "**"
+
+  # The agent sees what is running, pauses and resumes. It cannot call a model.
+  - name: deceneo-agent
+    key: sha256:596e96f5e0b35c11c94bc2295a8c3cfb3f95865e51a64687c9e4aaf9f60259c6
+    grants:
+      - operator

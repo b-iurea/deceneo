@@ -1,0 +1,37 @@
+[package]
+name = "deceneo-ctl"
+description = "The operator's tool: shows what the gateway does, wakes nodes, signs commands for them, makes keys"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+base64.workspace = true
+# `env`: an address and the names of files can come from the environment.
+clap = { workspace = true, features = ["env"] }
+deceneo-proto.workspace = true
+ed25519-dalek.workspace = true
+getrandom.workspace = true
+http-body-util.workspace = true
+# Not `reqwest`: a request in clear to this machine needs no TLS.
+hyper = { workspace = true, features = ["client", "http1"] }
+hyper-util = { workspace = true, features = ["tokio"] }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+time.workspace = true
+tokio = { workspace = true, features = ["net", "rt", "time"] }
+toml = { workspace = true, features = ["display"] }
+
+[dev-dependencies]
+axum = { workspace = true, features = ["http1", "tokio"] }
+tokio = { workspace = true, features = ["io-util", "macros", "process", "rt-multi-thread"] }
+
+[lints]
+workspace = true

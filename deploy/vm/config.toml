@@ -1,0 +1,82 @@
+# What the gateway serves: clients, models, nodes. Goes to
+# /etc/deceneo/config.toml, root:deceneo-gateway, mode 0640.
+#
+# The gateway saves in its database the configuration it is given while it runs
+# (PUT /control/v1/config). When it starts, the one with the higher `version`
+# wins between this file and the database; with the same version, the database.
+# So after a change here RAISE `version` by one, then restart the gateway.
+version = 1
+
+# Who may call. To make a key:
+#
+#     deceneo-ctl hash-key
+#
+# It shows the key, which goes to the client and is kept nowhere, and its hash,
+# which goes here. NOBODY HAS THE KEYS OF THE HASHES BELOW: they were made at
+# random for this example and thrown away. Put yours in their place.
+#
+# `class` is how the calls are treated when the nodes are busy: interactive,
+# agent, batch or system.
+[[clients]]
+id = "alice-laptop"
+class = "interactive"
+key_sha256 = "c9baf431dcefd87204d4c9b12eb07db9ee17f9284efa639d6555519344f4ba35"
+
+[[clients]]
+id = "night-jobs"
+class = "batch"
+key_sha256 = "9c870e5809c085602649151e8dc23fbdff6f174e5c14917123cc545b57244de5"
+# Without this line, every model.
+allowed_models = ["small"]
+# false locks a client out and keeps its line.
+# enabled = true
+
+# The models. `id` is the name the clients ask for: lower case letters, digits,
+# `.`, `_` and `-`. `upstream` is the name in the configuration of llama-swap, if
+# it is another one: there it can have any form.
+[[models]]
+id = "small"
+upstream = "example/small-model"
+# How many calls it serves at the same time (the slots of its engine).
+slots = 2
+
+[[models]]
+id = "large"
+upstream = "example/large-model"
+# slots = 1
+# The node that should keep it loaded, if there is more than one.
+# home = "node-a"
+
+# Other names for the same models. `send_as` asks llama-swap for a variant of
+# the model, if its configuration has one.
+[aliases]
+default = { model = "small" }
+# large-fast = { model = "large", send_as = "example/large-model:fast" }
+
+# The nodes. The id is the DNS name in the certificate of the agent.
+[[nodes]]
+id = "node-a"
+# Of the network card the node is woken through.
+mac = "02:00:00:00:00:0a"
+address = "192.0.2.21"
+# https, always. The host must be a name or an address of the certificate of
+# llama-swap.
+llama_swap_url = "https://192.0.2.21:8443"
+models = ["small", "large"]
+# true: no calls and no wake-ups, without removing it.
+# maintenance = false
+
+# How long to wait, and when to switch off. All the values have a default; these
+# are the ones most likely to change.
+[policy]
+# A node that has not come up after this long is in error.
+# wake_timeout_s = 180
+# Without calls for this long a node switches itself off.
+# idle_timeout_s = 900
+# The same, for a node whose llama-swap does not say whether it is working.
+# orphan_timeout_s = 1800
+
+# The longest a call of this class waits in the queue for a node that can take
+# it. The loading of the model comes after that, and is not limited here.
+# [policy.interactive]
+# max_wait_s = 300

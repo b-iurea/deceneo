@@ -1,0 +1,83 @@
+# The machine the gateway runs on. Goes to /etc/deceneo/gateway.toml and is read
+# only when the gateway starts: after a change,
+#
+#     sudo systemctl restart deceneo-gateway
+#
+# What the gateway serves (clients, models, nodes) is not here but in
+# config.toml. No secret is here either, only the names of the files that hold
+# them: root:deceneo-gateway, mode 0640. All the paths are absolute.
+#
+# A line that begins with `#` followed by a setting shows its default.
+
+config_file = "/etc/deceneo/config.toml"
+# database = "/var/lib/deceneo/gateway.db"
+
+# The API, /v1/*, for the clients.
+[clients]
+# listen = "0.0.0.0:443"
+certificate = "/etc/deceneo/gateway.crt"
+key = "/etc/deceneo/gateway.key"
+# max_connections = 512
+
+# Where the agents of the nodes connect. Each shows a certificate made by `ca`,
+# whose only DNS name is the id of its node.
+[agents]
+# listen = "0.0.0.0:7443"
+certificate = "/etc/deceneo/gateway.crt"
+key = "/etc/deceneo/gateway.key"
+ca = "/etc/deceneo/ca.crt"
+# max_connections = 32
+# heartbeat_s = 10
+# telemetry_s = 30
+
+# Where deceneo-ctl connects. It has no TLS: only a loopback address is accepted.
+[control]
+# listen = "127.0.0.1:7080"
+token_file = "/etc/deceneo/control.token"
+# max_connections = 32
+
+# How the gateway reaches llama-swap on the nodes.
+[nodes]
+ca = "/etc/deceneo/ca.crt"
+
+# One line for each node of config.toml: the file with the API key that its
+# llama-swap asks the gateway for.
+[nodes.api_key_files]
+node-a = "/etc/deceneo/llama-swap-node-a.key"
+
+# Where the wake packets go: the broadcast address of the network of the nodes,
+# port 9. CHANGE IT. `ip -brief address` shows the network: for 192.0.2.10/24 it
+# is 192.0.2.255. Without this line the packets go to 255.255.255.255 and leave
+# by the interface of the default route alone.
+[wake]
+targets = ["192.0.2.255:9"]
+
+# Against clients that are slow, stuck or gone.
+[limits]
+# handshake_timeout_ms = 10000
+# header_timeout_ms = 10000
+# body_timeout_ms = 30000
+#
+# A client that takes nothing for this long is disconnected. Do not make it
+# short: progress shows only every 100 to 500 KB, so slow clients that are
+# reading would be cut too.
+# write_timeout_ms = 300000
+#
+# The largest body of a call, and all the bodies held at the same time. The
+# second is memory: keep it well below that of the machine.
+# max_body_bytes = 67108864
+# max_buffered_bytes = 536870912
+#
+# How long the calls under way may go on when the gateway stops. If you raise
+# it, raise TimeoutStopSec in the unit too.
+# stop_timeout_ms = 30000
+
+# The other waits. There is seldom a reason to change them.
+[timings]
+# commit_stream_after_ms = 2000
+# status_interval_ms = 10000
+# refusal_timeout_ms = 10000
+# tick_ms = 1000
+# reconnect_grace_ms = 15000
+# failure_pause_ms = 2000
+# database_timeout_ms = 10000

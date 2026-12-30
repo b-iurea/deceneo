@@ -1,0 +1,55 @@
+# EXAMPLE of the settings of llama-swap for a node, v286. They go to
+# /home/ai/.config/llama-swap/config.yaml. The commands of the engines are to be
+# replaced by yours; what Deceneo needs is everything above `models:`.
+
+# Who may call: see llama-swap-auth.yaml.
+auth:
+  - use: authFile
+    settings:
+      path: /home/ai/.config/llama-swap/auth.yaml
+
+# How long a model may take to load, in seconds.
+healthCheckTimeout: 900
+
+# How long an engine may take to stop, in seconds; then it is killed. Pausing
+# waits for it: keep it below `pause_timeout_ms` of the agent, which is 60 s.
+unloadTimeout: 20
+
+# Prompts and answers stay out of the logs and out of memory. By default
+# llama-swap keeps the last calls, texts included, for its web page.
+logToStdout: "proxy"
+captureBuffer: 0
+
+# With this list, one model at a time is loaded.
+models:
+  # The name is `upstream` in the configuration of the gateway.
+  "example/small-model":
+    # NOT TRIED WITH A GPU. Without one, this command and `cmdStop` work with the
+    # image of 2026-12-29 (llama.cpp b13741) and podman 5.7. Put the image and the
+    # file you use. The published port must be on 127.0.0.1, because an engine asks
+    # for no key; `--host 0.0.0.0` is the inside of the container.
+    # Without `--replace`, a container left by a sudden stop keeps its name, and
+    # the model never loads again.
+    cmd: >
+      podman run --rm --replace --name llama-swap-small
+      --publish 127.0.0.1:${PORT}:8080
+      --device /dev/dri --group-add keep-groups
+      --volume /srv/models:/models:ro
+      ghcr.io/ggml-org/llama.cpp:server-vulkan
+      --host 0.0.0.0 --port 8080
+      --model /models/small.gguf --n-gpu-layers 999 --parallel 2
+    cmdStop: podman stop --time 15 llama-swap-small
+    # The key of the caller is for llama-swap and goes no further.
+    disablePassthroughAuth: true
+
+  "example/large-model":
+    cmd: >
+      podman run --rm --replace --name llama-swap-large
+      --publish 127.0.0.1:${PORT}:8080
+      --device /dev/dri --group-add keep-groups
+      --volume /srv/models:/models:ro
+      ghcr.io/ggml-org/llama.cpp:server-vulkan
+      --host 0.0.0.0 --port 8080
+      --model /models/large.gguf --n-gpu-layers 999
+    cmdStop: podman stop --time 15 llama-swap-large
+    disablePassthroughAuth: true

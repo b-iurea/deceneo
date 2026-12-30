@@ -1,0 +1,32 @@
+# Loads the firewall of Deceneo when the machine starts. `deceneo-firewall
+# confirm` enables it, once somebody has come in through it with a new connection.
+#
+# It loads one table, `inet deceneo`, and on stop it removes that table alone. The
+# packaged nftables.service has nothing to do with it and may stay disabled. If it
+# is used, know that its configuration begins with `flush ruleset`, which removes
+# every table, this one and those of Docker included: a restart of it loads this
+# one again, but after STARTING it by hand do it yourself:
+#
+#     sudo systemctl restart deceneo-firewall
+
+[Unit]
+Description=Firewall of Deceneo: one nftables table of its own
+DefaultDependencies=no
+Wants=network-pre.target
+Before=network-pre.target
+After=local-fs.target nftables.service
+PartOf=nftables.service
+ReloadPropagatedFrom=nftables.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft --file /etc/deceneo/firewall.nft
+ExecReload=/usr/sbin/nft --file /etc/deceneo/firewall.nft
+# Good also when the table is no longer there.
+ExecStop=/usr/sbin/nft "add table inet deceneo; delete table inet deceneo"
+ProtectSystem=strict
+ProtectHome=yes
+
+[Install]
+WantedBy=sysinit.target

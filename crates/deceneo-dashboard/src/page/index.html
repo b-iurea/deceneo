@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deceneo</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%23537a9c'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<header>
+  <h1>Deceneo</h1>
+  <p id="link" class="lamp" data-tone="none"><span id="link-text" role="status">Waiting for the first data</span> <span id="link-age"></span></p>
+  <!-- sign-out -->
+</header>
+<noscript><p class="empty">This page needs JavaScript.</p></noscript>
+
+<main>
+  <section id="nodes" aria-labelledby="nodes-title">
+    <h2 id="nodes-title">Nodes <span class="note"></span></h2>
+    <p class="empty" hidden></p>
+    <div class="cards"></div>
+  </section>
+
+  <section id="now" aria-labelledby="now-title">
+    <h2 id="now-title">Now <span class="note"></span></h2>
+    <div class="panel">
+      <p class="empty" hidden></p>
+      <div id="waiting">
+        <h3>Queued <span class="count"></span></h3>
+        <ul></ul>
+        <p class="more" hidden></p>
+      </div>
+      <div id="running">
+        <h3>Running <span class="count"></span></h3>
+        <ul></ul>
+        <p class="more" hidden></p>
+      </div>
+    </div>
+  </section>
+
+  <section id="calls" aria-labelledby="calls-title">
+    <h2 id="calls-title">Calls <span class="note"></span></h2>
+    <div class="panel">
+      <p class="empty" hidden></p>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col" class="when">Time</th>
+            <th scope="col" class="client">Client</th>
+            <th scope="col" class="model">Model asked for → served</th>
+            <th scope="col" class="number">Wait</th>
+            <th scope="col" class="number">First text</th>
+            <th scope="col" class="number">Total</th>
+            <th scope="col" class="tokens">Tokens in / out</th>
+            <th scope="col" class="start">Start</th>
+            <th scope="col" class="outcome">Outcome</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="events" aria-labelledby="events-title">
+    <h2 id="events-title">What happened <span class="note"></span></h2>
+    <div class="panel">
+      <p class="empty" hidden></p>
+      <ul></ul>
+    </div>
+  </section>
+</main>
+
+<footer id="health">
+  <p><span class="lamp" data-tone="none" data-is="gateway">Gateway: not available</span> <span data-is="database"></span> <span class="note"></span></p>
+</footer>
+
+<template id="node-card">
+  <article class="panel node">
+    <div>
+      <h3 data-is="name"></h3>
+      <p class="state lamp" data-is="state"></p>
+      <p class="detail" data-is="detail"></p>
+      <dl>
+        <div><dt>Loaded model</dt><dd data-is="loaded"></dd></div>
+        <div><dt>Last switch-on</dt><dd data-is="woken"></dd></div>
+        <div><dt>Reason</dt><dd data-is="reason"></dd></div>
+      </dl>
+    </div>
+    <div class="sample" data-is="sample">
+      <h4 data-is="sampled"></h4>
+      <dl class="readings">
+        <div><dt>CPU temperature</dt><dd data-is="cpu_temp"></dd></div>
+        <div><dt>GPU temperature</dt><dd data-is="gpu_temp"></dd></div>
+        <div><dt>GPU use</dt><dd data-is="gpu_busy"></dd></div>
+        <div><dt>Processor power</dt><dd data-is="power"></dd><dd class="hint">not the power at the socket</dd></div>
+      </dl>
+      <dl>
+        <div class="metered"><dt>Memory</dt><dd data-is="memory"></dd><dd class="bar" aria-hidden="true"><svg data-is="memory-bar"><rect height="6"/></svg></dd></div>
+      </dl>
+      <dl data-is="disks"></dl>
+      <dl>
+        <div><dt>Wake-on-LAN</dt><dd data-is="wake"></dd></div>
+      </dl>
+    </div>
+  </article>
+</template>
+
+<template id="disk-row">
+  <div class="metered"><dt data-is="mount"></dt><dd data-is="space"></dd><dd class="bar" aria-hidden="true"><svg data-is="bar"><rect height="6"/></svg></dd></div>
+</template>
+
+<template id="waiting-row">
+  <li><span class="name" data-is="model"></span> <span class="quiet" data-is="class"></span> <span class="time" data-is="time"></span></li>
+</template>
+
+<template id="running-row">
+  <li><span class="name" data-is="model"></span> <span class="quiet" data-is="node"></span></li>
+</template>
+
+<template id="call-row">
+  <tr>
+    <td class="when" data-is="when"></td>
+    <td class="client" data-is="client"></td>
+    <td class="model" data-is="model"><span data-is="requested"></span> <span class="quiet" data-is="served"></span></td>
+    <td class="number" data-label="wait" data-is="waited"></td>
+    <td class="number" data-label="first text" data-is="first"></td>
+    <td class="number" data-label="total" data-is="total"></td>
+    <td class="tokens" data-label="tokens" data-is="tokens"></td>
+    <td class="start" data-is="start"></td>
+    <td class="outcome"><span class="lamp" data-is="outcome"></span></td>
+  </tr>
+</template>
+
+<template id="event-row">
+  <li><time data-is="when"></time> <span class="lamp" data-is="what"></span> <span class="quiet" data-is="node"></span> <span class="quiet message" data-is="message"></span></li>
+</template>
+</body>
+</html>

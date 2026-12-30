@@ -1,0 +1,19 @@
+# What the gateway serves: clients, models, nodes. `deceneo-setup` writes it, and
+# `deceneo-setup add-node` adds the nodes and their models at the end. The rest is
+# changed by hand: deploy/vm/config.toml, under /usr/local/lib/deceneo/current, shows
+# all that can be here.
+#
+# The gateway saves in its database the configuration it is given while it runs, and
+# when it starts the one with the higher `version` wins. So after a change here RAISE
+# `version` by one, then `sudo systemctl restart deceneo-gateway`.
+version = 1
+models = []
+nodes = []
+
+# Who may call. For another one: `deceneo-ctl hash-key` makes a key, which goes to the
+# client, and its hash, which goes in a block like this. NOBODY HAS THE KEY OF THE
+# HASH IN THE FILE AS IT IS RELEASED.
+[[clients]]
+id = "first-client"
+class = "interactive"
+key_sha256 = "c9baf431dcefd87204d4c9b12eb07db9ee17f9284efa639d6555519344f4ba35"

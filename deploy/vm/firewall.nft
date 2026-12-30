@@ -1,0 +1,50 @@
+# What may enter the machine of the gateway. `deceneo-firewall install vm` makes
+# /etc/deceneo/firewall.nft from this file, with the addresses it is given in the
+# lines that begin with `define`.
+#
+# A table of its own: the rules of others (Docker, Tailscale) stay as they are,
+# and all of them count. What one table drops stays dropped, whatever this one
+# says; what this one drops stays dropped, whatever the others say.
+#
+# NOT COVERED: the ports published by containers of Docker, or of Podman run as
+# root. Their packets are forwarded and never pass through `input`.
+
+# Who may use SSH. 127.0.0.1 and ::1 stand for nobody: they never come from the
+# network.
+define ssh_from_v4 = { 192.0.2.0/24 }
+define ssh_from_v6 = { ::1 }
+define ssh_ports = { 22 }
+
+# In one transaction: the old table goes and the new one is there. Creating it
+# first makes the deletion good the first time too.
+table inet deceneo
+delete table inet deceneo
+
+table inet deceneo {
+    chain input {
+        type filter hook input priority filter; policy drop;
+
+        iif "lo" accept
+        ct state established,related accept
+
+        # Ping, and what IP itself needs: without the last ones IPv6 stops
+        # working, addresses and routes included.
+        icmp type { echo-request, destination-unreachable, time-exceeded, parameter-problem } accept
+        icmpv6 type { echo-request, destination-unreachable, packet-too-big, time-exceeded, parameter-problem } accept
+        icmpv6 type { nd-router-solicit, nd-router-advert, nd-neighbor-solicit, nd-neighbor-advert } accept
+        icmpv6 type { mld-listener-query, mld-listener-report, mld-listener-done, mld2-listener-report } accept
+
+        ct state invalid drop
+
+        # The answers of a DHCP server.
+        udp sport 67 udp dport 68 accept
+        ip6 saddr fe80::/10 udp sport 547 udp dport 546 accept
+
+        ip saddr $ssh_from_v4 tcp dport $ssh_ports accept
+        ip6 saddr $ssh_from_v6 tcp dport $ssh_ports accept
+
+        # The clients, and the agents of the nodes. Both ports ask who is there:
+        # a key on the first, a certificate on the second.
+        tcp dport { 443, 7443 } accept
+    }
+}

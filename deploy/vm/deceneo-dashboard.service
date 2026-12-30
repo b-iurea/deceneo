@@ -1,0 +1,62 @@
+# The Deceneo dashboard: a page that shows what the gateway is doing, and
+# changes nothing. Goes to /etc/systemd/system/deceneo-dashboard.service.
+#
+# There is no sign-in: it is served on 127.0.0.1 only, and is opened from
+# another machine through an SSH tunnel. For the whole house, with https and a
+# password, there is an addition to this file: deceneo-dashboard-network.conf. See
+# docs/dashboard.md.
+#
+# It does not depend on the gateway: with the gateway stopped it goes on, and
+# says so.
+
+[Unit]
+Description=Deceneo dashboard: a page that shows what the gateway is doing
+After=network.target
+
+[Service]
+Type=exec
+User=deceneo-dashboard
+Group=deceneo-dashboard
+# %d is where systemd puts the credential below.
+ExecStart=/usr/local/bin/deceneo-dashboard --listen 127.0.0.1:7090 --gateway 127.0.0.1:7080 --token-file %d/control.token
+Restart=on-failure
+RestartSec=5
+
+# A copy that only this service can read: the file stays closed to its user. It
+# is made at each start, so after a change of the token restart this too.
+LoadCredential=control.token:/etc/deceneo/control.token
+UMask=0077
+
+# This machine and nothing else, in both directions.
+IPAddressDeny=any
+IPAddressAllow=localhost
+RestrictAddressFamilies=AF_INET AF_INET6
+
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectProc=invisible
+ProcSubset=pid
+RemoveIPC=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target
