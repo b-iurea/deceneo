@@ -17,14 +17,15 @@ stand_in ethtool <<<$'#!/bin/sh\necho "\tWake-on: g"'
 stand_in timedatectl <<<$'#!/bin/sh\necho yes'
 useradd --create-home ai
 mkdir --parents /var/lib/systemd/linger && touch /var/lib/systemd/linger/ai
-# It accepts the key whose hash is in the file `accepted`.
+# It accepts the key whose hash is in the file `accepted`; everybody, if there is `open`.
 : >accepted
 python3 -I - "$work" <<'PYTHON' &
-import hashlib, http.server, sys
+import hashlib, http.server, os, sys
 class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         key = self.headers.get("Authorization", "").removeprefix("Bearer ")
         known = hashlib.sha256(key.encode()).hexdigest() == open(sys.argv[1] + "/accepted").read()
+        known = known or os.path.exists(sys.argv[1] + "/open")
         code = {"/health": 200, "/running": 200 if known else 401}
         self.send_response(405 if self.path.startswith("/api/models/") else code[self.path])
         self.end_headers()
@@ -60,7 +61,13 @@ picture >before
 ends 0 enroll node-a --dry-run
 says "nothing was changed"
 unchanged
+silent "who has no key"
 ok "a dry run changes nothing"
+touch open
+ends 0 enroll node-a --dry-run
+says "WARNING  llama-swap answers also to who has no key"
+rm open
+ok "it warns of a llama-swap that is open to everybody"
 ends 1 enroll node-a
 says "error: nothing was changed"
 unchanged

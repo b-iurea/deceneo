@@ -182,6 +182,8 @@ if [[ $health != 200 ]]; then
     bad "llama-swap does not answer at $llama_url (try: curl --cacert $ca $llama_url/health)"
 elif [[ $pause == "405 405" ]]; then
     good "llama-swap answers at $llama_url, and it can be paused and resumed"
+    [[ $(ask_llama /running) != 200 ]] ||
+        warn "llama-swap answers also to who has no key: it needs the keys of llama-swap-auth.yaml"
 else
     bad "this llama-swap cannot be paused and resumed ($pause): v268 or later is needed"
 fi

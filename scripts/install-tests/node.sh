@@ -156,11 +156,18 @@ ends 3 "NOW" node "$command --yes"
 diff "$work/prepared" "$said" || die "with half of it done it says something else"
 [[ $(on node "cat /etc/deceneo/llama-swap/20-deceneo.conf") == "$addition" ]] || die "the addition is another"
 ok "with half of it done, the rest is still asked for"
+# Their list of keys goes, and the section does not come.
+on node "sed -i '/^apiKeys:/,/^  - /d' /home/user/llama.yaml"
+as_user "$(cat "$work/commands")" || die "the commands that it gave do not work"
+on node "for try in \$(seq 50); do curl --silent --fail --cacert /etc/deceneo/ca.crt https://127.0.0.1:8443/health && break; sleep 0.2; done" >/dev/null
+ends 3 "llama-swap ANSWERS TO WHOEVER ASKS" node "$command --yes"
+[[ -z $(on node "ls /usr/local/bin/deceneo-agent /etc/deceneo/agent.key 2>/dev/null || true") ]] || die "it was enrolled"
+ok "a llama-swap that asks nobody for a key is not good enough, and it says so"
 # The section replaces their list of keys.
 sed --quiet '/^auth:$/,/^ *path: /p' "$said" >"$work/section"
 (($(wc --lines <"$work/section") == 4)) || die "the lines to add are not there"
 docker cp --quiet "$work/section" "$net-node:/root/section"
-on node "sed -i '/^apiKeys:/,/^  - /d' /home/user/llama.yaml; cat /root/section >>/home/user/llama.yaml"
+on node "cat /root/section >>/home/user/llama.yaml"
 as_user "$(cat "$work/commands")" || die "the commands that it gave do not work"
 on node "for try in \$(seq 50); do curl --silent --fail --cacert /etc/deceneo/ca.crt https://127.0.0.1:8443/health && break; sleep 0.2; done" >/dev/null
 grep --quiet "GPU ready after\|GPU is not there" <(on node "journalctl --no-pager") || die "it does not wait for the GPU"
@@ -178,7 +185,7 @@ ok "an enrolment that is cut leaves nothing"
 # As the person does it, with the command that add-node gave them.
 docker exec "$net-node" sh -c "mv /root/bundle $bundle && chown user: $bundle"
 enrol="$(sed --quiet 's/^     curl /curl /p' "$work/added" | grep .)"
-[[ $enrol == *"/releases/download/v0.1.0/install.sh | sudo bash -s -- node --bundle ${bundle##*/}" ]] || die "add-node gave another command"
+[[ $enrol == *"/releases/download/v0.1.1/install.sh | sudo bash -s -- node --bundle ${bundle##*/}" ]] || die "add-node gave another command"
 typed node "$enrol" "Go on? Write yes" yes "Start the agent now" no || die "the node was not enrolled"
 grep --quiet "node-a is enrolled" "$said" || die "it does not say that the node is enrolled"
 cp "$said" "$work/enrolled"
@@ -245,11 +252,11 @@ ok "the certificates of a node are renewed as the documents say"
 settings() { on node "find /etc/deceneo -type f -exec sha256sum {} + | sort"; }
 settings >"$work/settings"
 latest 0.4.0
-ends 1 "Back to Deceneo 0.1.0" node "$fetched node --yes"
+ends 1 "Back to Deceneo 0.1.1" node "$fetched node --yes"
 grep --quiet "this agent does not work" "$said" || die "it does not say why"
 latest 0.2.0
 ends 0 "Deceneo 0.2.0 is installed and works" node "$fetched node --yes"
-ends 0 "Now it is Deceneo 0.1.0, and it works" node "deceneo-setup rollback --yes"
+ends 0 "Now it is Deceneo 0.1.1, and it works" node "deceneo-setup rollback --yes"
 settings | diff "$work/settings" - || die "the settings were changed"
 on node "for try in \$(seq 30); do journalctl --unit deceneo-agent --output cat | tail -1 | grep --quiet 'connected\|answers' && break; sleep 0.5; done"
 call

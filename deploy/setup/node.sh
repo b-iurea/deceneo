@@ -131,22 +131,39 @@ find_llama_swap() {
     say "llama-swap is v$version: the service $llama_unit${llama_user:+ of $llama_user}."
 }
 
-# It answers on https with our certificate, also from outside, and to our key.
+# What llama-swap answers at the address $1, with the header that comes from the input.
+running_at() {
+    curl --disable --noproxy '*' --silent --max-time 10 --output /dev/null --write-out '%{http_code}' \
+        --cacert "$from/ca.crt" --header @- "https://$1:$llama_port/running"
+}
+
+# It answers on https with our certificate, also from outside, to our key and not to who
+# has none: without the section `auth` it takes any key, ours too.
+open_to_all=false
 llama_swap_is_ready() {
     local where
     [[ -e $etc/llama-swap.key ]] || return 1
     for where in 127.0.0.1 "$address"; do
-        [[ $({ printf 'Authorization: Bearer ' && cat "$etc/llama-swap.key"; } |
-            curl --disable --noproxy '*' --silent --max-time 10 --output /dev/null --write-out '%{http_code}' \
-                --cacert "$from/ca.crt" --header @- "https://$where:$llama_port/running") == 200 ]] || return 1
+        [[ $({ printf 'Authorization: Bearer ' && cat "$etc/llama-swap.key"; } | running_at "$where") == 200 ]] ||
+            return 1
+        case $(running_at "$where" </dev/null) in
+            401) ;;
+            200) open_to_all=true && return 1 ;;
+            *) return 1 ;;
+        esac
     done
 }
 
 prepare_llama_swap() {
     local ready=$etc/llama-swap mine file path to with restart
     say
-    say "llama-swap does not answer yet as Deceneo needs: with https on port $llama_port, and to a"
-    say "key of the agent. Your llama-swap is not touched. What will be done now:"
+    if $open_to_all; then
+        say "llama-swap ANSWERS TO WHOEVER ASKS, on the whole network and without a key: the lines"
+        say "of point 1, below, are not in its settings, or it was not restarted after them."
+        say
+    fi
+    say "llama-swap does not answer yet as Deceneo needs: with https on port $llama_port, and only to"
+    say "who has a key, as the agent. Your llama-swap is not touched. What will be done now:"
     say "  - make a key for the agent, in $etc/llama-swap.key"
     say "  - write in $ready what llama-swap needs: a certificate, a file"
     say "    of keys and an addition to its service"

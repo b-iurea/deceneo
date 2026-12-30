@@ -68,7 +68,7 @@ trap 'exit 130' HUP INT TERM
 package=$root/target/package
 version="$(sed --quiet 's/^    local released=//p' "$package/install.sh")"
 [[ -f $package/deceneo-$version-x86_64-linux.tar.gz ]] || die "run scripts/package.sh first"
-[[ $version == 0.1.0 ]] || die "the tests say 0.1.0, and the package is $version: change them"
+[[ $version == 0.1.1 ]] || die "the tests say 0.1.1, and the package is $version: change them"
 mkdir --parents "$TEST_FILES/unpacked"
 tar --extract --gzip --file "$package/deceneo-$version-x86_64-linux.tar.gz" --directory "$TEST_FILES/unpacked"
 # What is in the package is what is in the repository now.

@@ -72,13 +72,13 @@ works() {
     ! on gateway "ls /var/lib/deceneo-setup/changing 2>/dev/null" || die "it is still noted as under way"
     ! on gateway "grep --recursive --files-with-matches spoiled /var/lib/deceneo" || die "the database is spoiled"
 }
-here=0.1.0 other=0.2.0
+here=0.1.1 other=0.2.0
 for at in "stop: .*" "change to .*" "start: .*"; do
     stop_at gateway KILL "$at" "$fetched --version $other gateway --yes"
     ends 0 "this comes first" gateway "$fetched --version $other gateway --yes"
     works "$other"
     here=$other
-    [[ $other == 0.1.0 ]] && other=0.2.0 || other=0.1.0
+    [[ $other == 0.1.1 ]] && other=0.2.0 || other=0.1.1
 done
 ok "an update cut at any step is finished by the next one"
 stop_at gateway HUP "stop: .*" "$fetched --version $other gateway --yes"

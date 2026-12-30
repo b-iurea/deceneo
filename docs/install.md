@@ -71,7 +71,7 @@ It is given twice. **The first time** it looks for your llama-swap and writes in
 
 **From the restart on, llama-swap answers only with https and only to who has a key.** What calls it now has to change: better still, let it call the gateway. A copy of its settings, before you begin, is the way back.
 
-**The second time**, when llama-swap answers as it should, it enrols the node and deletes the bundle.
+**The second time**, when llama-swap answers as it should, it enrols the node and deletes the bundle. It does not go on if llama-swap answers also to who has no key: without the section `auth` it would be open to the whole network.
 
 ### The keys llama-swap had
 
@@ -144,7 +144,7 @@ curl -fsSL https://github.com/b-iurea/deceneo/releases/latest/download/install.s
 curl -fsSL https://github.com/b-iurea/deceneo/releases/latest/download/install.sh | sudo bash -s -- node
 ```
 
-`bash -s -- --version 0.1.0 gateway` asks for a certain version.
+`bash -s -- --version 0.1.1 gateway` asks for a certain version.
 
 Settings, keys, certificates and database stay as they are. The gateway stops for some seconds: the calls under way have 30 to end, new ones are refused. If the new version does not work, **the one of before comes back by itself**, with the database as it was, and the command ends with an error.
 
@@ -295,6 +295,6 @@ less install.sh
 sudo bash install.sh gateway
 ```
 
-The archive is checked in the same way: `gh attestation verify deceneo-0.1.0-x86_64-linux.tar.gz --repo b-iurea/deceneo`. `gh` is the [command of GitHub](https://cli.github.com), and wants an account.
+The archive is checked in the same way: `gh attestation verify deceneo-0.1.1-x86_64-linux.tar.gz --repo b-iurea/deceneo`. `gh` is the [command of GitHub](https://cli.github.com), and wants an account.
 
 What the programs are made of, and with which licences, is in `THIRD-PARTY-LICENSES`, inside the archive.

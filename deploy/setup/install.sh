@@ -35,7 +35,7 @@ main() {
     export LC_ALL=C PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 
     # The version of the release this file is part of.
-    local released=0.1.0
+    local released=0.1.1
     local repository=https://github.com/b-iurea/deceneo
     local version=${VERSION:-$released}
     if [[ ${1-} == --version ]]; then
